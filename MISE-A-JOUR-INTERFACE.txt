@@ -1,0 +1,1 @@
+Copiez le contenu de public dans le dossier Public de votre installation ResBev Pro 1.5. Rechargez avec Ctrl+F5. Les polices et icônes sont incluses. Aucune migration SQL.

@@ -1,0 +1,3 @@
+Installation sur ResBev Pro 1.5
+
+Copiez le contenu de public dans le dossier Public existant en acceptant le remplacement des fichiers correspondants. Rechargez l’application avec Ctrl+F5. Si l’ancien thème reste visible, fermez tous les onglets de ResBev Pro puis rouvrez l’application pour laisser le service worker s’actualiser. Aucun SQL à exécuter.

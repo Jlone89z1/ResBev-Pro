@@ -1,0 +1,13 @@
+ResBev Pro 1.6 — Console et menus
+
+Sur WampServer, sauvegardez le projet, puis copiez les dossiers api et public dans votre installation ResBev Pro 1.6 (Public sur Windows). Conservez le config.php existant. Rechargez avec Ctrl+F5. Cette mise à jour de la 1.6 ne nécessite aucune migration. Le ZIP complet conserve le schéma et les migrations pour les autres installations.
+
+Le menu reprend l’ordre des captures et conserve les fonctions propres à ResBev Pro. Le sélecteur d’établissement pilote les écrans, conformément aux droits du compte. Scanner place le curseur sur la recherche POS pour une douchette clavier. La cloche ouvre les alertes de péremption.
+
+Produits affiche le catalogue d’abord, avec l’action Nouvel article. Les prix TTC affichés sont ceux des formats actifs du site. Le stock agrège les emplacements du site et exige la permission stock. Répertoire des lots et Péremptions utilisent les quantités présentes, avec filtre par emplacement et export CSV des résultats. Les péremptions à surveiller correspondent aux 30 prochains jours.
+
+Facturation ouvre les 100 derniers tickets par établissement. Clients reprend les fiches, le crédit, les points et les 100 derniers achats d’un client. Les anciens tickets en USD ne sont pas intégrés au total CDF. Les points existants sont affichés. Le module d’échange de points reste à développer.
+
+Utilisateurs, Rôles et permissions et Journal d’audit donnent des accès directs aux opérations d’administration existantes. Le journal affiche et exporte les 250 derniers événements selon les filtres. Exports et impressions propose les exports d’articles et les étiquettes. Les sauvegardes et restaurations restent réalisées par les procédures serveur décrites dans docs/deploiement.md.
+
+Les fonctions du restaurant restent disponibles : POS CDF, sites et dépôts, préparation cuisine/bar, inventaires, personnel de salle, comptabilité USD et rapports. Les champs pharmaceutiques des captures ne font pas partie des données de ResBev Pro.

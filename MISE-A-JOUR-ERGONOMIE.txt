@@ -1,0 +1,1 @@
+Depuis la 1.6, copier le contenu de public dans le dossier Public existant, puis recharger avec Ctrl+F5. Aucun SQL supplémentaire. Depuis la 1.5, suivre le guide de migration 1.6 avant de déployer le projet.

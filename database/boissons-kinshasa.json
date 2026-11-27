@@ -1,0 +1,479 @@
+[
+  {
+    "sku": "BOI-7F04F74412E9",
+    "name": "Primus 50 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-D9CA5B7BD088",
+    "name": "Primus 72 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "72 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-4017FE98533C",
+    "name": "Heineken 33 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "33 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-EA8B72F7D6F5",
+    "name": "Heineken 50 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-6470F505EDB8",
+    "name": "Turbo King",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "Volume à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-70F68140890D",
+    "name": "Legend 33 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "33 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-FAB8962BBD6A",
+    "name": "Legend 50 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-4276E6909BC4",
+    "name": "Mützig Lager 33 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "33 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-9D56E49BF09C",
+    "name": "Mützig Lager 50 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-9D000C2EE2FA",
+    "name": "Mützig Lager 65 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "65 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-1379C37B7C0E",
+    "name": "Mützig Super Bock 65 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "65 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-33DD51150CBB",
+    "name": "Victoire 50 cl",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-F9EB3D16519A",
+    "name": "Tiger",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "Lancement à Kinshasa en 2024",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-69931A6E5329",
+    "name": "N’Tay",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "Disponibilité à Kinshasa à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-9564E4A12CAD",
+    "name": "N’Tay Rock",
+    "category": "Bières",
+    "brand": "Bralima",
+    "description": "Disponibilité à Kinshasa à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-E1DA406675A1",
+    "name": "Coca-Cola 30 cl",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "30 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-EC397B81860A",
+    "name": "Coca-Cola 50 cl",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-87ECB3284BC5",
+    "name": "Fanta 30 cl",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "30 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-617D791A824B",
+    "name": "Fanta 50 cl",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-E7E23358C9EF",
+    "name": "Vital’O Grenadine 30 cl",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "30 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-534970C77F93",
+    "name": "Vital’O Grenadine 50 cl",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-00F01AE7F125",
+    "name": "Sprite 30 cl",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "30 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-D35DAE6E188E",
+    "name": "Schweppes",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "Disponibilité actuelle à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-3F866B6D9F09",
+    "name": "Fayrouz",
+    "category": "Sodas",
+    "brand": "Bralima",
+    "description": "Disponibilité actuelle à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-66B0ACDA08B9",
+    "name": "Eau de table Vital’O",
+    "category": "Eaux",
+    "brand": "Bralima",
+    "description": "Disponibilité actuelle à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-6598292B9CE0",
+    "name": "Maltina 45 cl",
+    "category": "Boissons maltées",
+    "brand": "Bralima",
+    "description": "45 cl · Verre consigné",
+    "base_unit": "bouteille",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-59ED8CB78AE2",
+    "name": "Energy Malt",
+    "category": "Énergisants",
+    "brand": "Bralima",
+    "description": "Volume à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-58186CAB58C1",
+    "name": "Castel Beer 50 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-A2F4D03DEB16",
+    "name": "Castel Beer 65 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "65 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-9A1243CC7DDE",
+    "name": "Beaufort Lager 33 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "33 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-C7737B43734F",
+    "name": "Beaufort Lager 50 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-CF5B62E2FEB0",
+    "name": "Nkoyi Blonde 33 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "33 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-5DFEE45DB8AF",
+    "name": "Nkoyi Blonde 65 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "65 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-1D330DB942F3",
+    "name": "Nkoyi Black (Likofi) 33 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "33 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-31E1688731C2",
+    "name": "Nkoyi Black (Likofi) 50 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-BC19092F9DA3",
+    "name": "Nkoyi Black (Likofi) 65 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "65 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-50F874687399",
+    "name": "33 Export 65 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "65 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-B8E16BC9FFE0",
+    "name": "Tembo 33 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "33 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-B8BEE4AD954E",
+    "name": "Tembo 50 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-E13B8CAF4CAE",
+    "name": "Doppel Munich 50 cl",
+    "category": "Bières",
+    "brand": "Bracongo",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-03A2B86AFE00",
+    "name": "World Cola 30 cl",
+    "category": "Sodas",
+    "brand": "Bracongo",
+    "description": "30 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-257439E64CCB",
+    "name": "World Cola 50 cl",
+    "category": "Sodas",
+    "brand": "Bracongo",
+    "description": "50 cl",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-E44625C49431",
+    "name": "World Cola – Cola Na Biso",
+    "category": "Sodas",
+    "brand": "Bracongo",
+    "description": "Édition limitée",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-71462FA0E483",
+    "name": "Youzou citron-citron vert 50 cl",
+    "category": "Sodas",
+    "brand": "Bracongo",
+    "description": "50 cl · Verre consigné",
+    "base_unit": "bouteille",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-AC788F2635F3",
+    "name": "TOP Grenadine 50 cl",
+    "category": "Sodas",
+    "brand": "Bracongo",
+    "description": "50 cl · Verre consigné",
+    "base_unit": "bouteille",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-1519EB39217F",
+    "name": "TOP Tropical 50 cl",
+    "category": "Sodas",
+    "brand": "Bracongo",
+    "description": "50 cl · Verre consigné",
+    "base_unit": "bouteille",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-2FF9D9C046D0",
+    "name": "TOP Orange 50 cl",
+    "category": "Sodas",
+    "brand": "Bracongo",
+    "description": "50 cl · Verre consigné",
+    "base_unit": "bouteille",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-80B9D8BAF3E5",
+    "name": "TOP Ananas",
+    "category": "Sodas",
+    "brand": "Bracongo",
+    "description": "Lancement en septembre 2026",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-60F702BA4D02",
+    "name": "Eau Vive",
+    "category": "Eaux",
+    "brand": "Bracongo",
+    "description": "Volume à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-563DC1E9856C",
+    "name": "XXL Energy 30 cl",
+    "category": "Énergisants",
+    "brand": "Bracongo",
+    "description": "30 cl · Verre consigné",
+    "base_unit": "bouteille",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-27D2DACE215D",
+    "name": "Doppel Energy Malt",
+    "category": "Énergisants",
+    "brand": "Bracongo",
+    "description": "Volume à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-5E457C744606",
+    "name": "Maison Castel Ice Blanc",
+    "category": "Vins",
+    "brand": "Bracongo",
+    "description": "Volume à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  },
+  {
+    "sku": "BOI-496F22B9E519",
+    "name": "Maison Castel Ice Rosé",
+    "category": "Vins",
+    "brand": "Bracongo",
+    "description": "Volume à vérifier",
+    "base_unit": "unité",
+    "supplier_barcode": ""
+  }
+]

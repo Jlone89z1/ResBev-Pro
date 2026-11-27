@@ -1,0 +1,7 @@
+ResBev Pro 1.6 — Affichage des produits au point de vente
+
+Depuis la version Caisse Pilote 1.6, copier api et public de cette archive dans l’installation existante. Conserver config.php et la base MySQL. Aucune migration SQL. Recharger la page du POS après la mise à jour.
+
+Le POS affiche les produits actifs dépourvus de format actif pour le site dans « Articles à configurer ». Ils sont consultables par nom, catégorie et code. Un article avec un format actif et un prix utilisable apparaît dans le catalogue de vente. L’ajout au panier dépend de la disponibilité à l’emplacement de service.
+
+Dans Produits → Formats et tarifs du site, sélectionner l’article, saisir son format, le nombre d’unités de stock par format et son prix en CDF, puis laisser « Vendu sur le site » à Oui. Enregistrer le stock réel avant la première vente.

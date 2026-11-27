@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS product_photos (
+ product_id INT UNSIGNED PRIMARY KEY,
+ content MEDIUMBLOB NOT NULL,
+ digest CHAR(64) NOT NULL,
+ FOREIGN KEY(product_id) REFERENCES products(id) ON DELETE CASCADE
+) ENGINE=InnoDB;

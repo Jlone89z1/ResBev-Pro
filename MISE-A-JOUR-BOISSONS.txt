@@ -1,0 +1,9 @@
+ResBev Pro 1.6 — Import du catalogue Bralima et Bracongo
+
+Depuis la 1.6, copiez les dossiers api, public et database du ZIP dans votre installation. Conservez config.php et la base en place. Aucun SQL supplémentaire. Rechargez avec Ctrl+F5.
+
+Dans Produits, cliquez sur Importer Bralima et Bracongo. Les 53 références de l’onglet Catalogue sont incluses. L’onglet Sheet1 répète la liste. Les volumes connus distinguent les références. Les données incomplètes du classeur restent à vérifier. Le champ Marque reprend la brasserie. Un code interne stable identifie chaque ligne importée.
+
+L’import conserve les fiches existantes et ignore les références déjà présentes. Le PRIMUS existant garde son code et son historique ; les volumes 50 et 72 cl sont des références distinctes. Les nouveaux produits sans emballage confirmé utilisent l’unité générique. Les données d’emballage et les observations disponibles sont reportées dans la description.
+
+Pour rendre un article vendable, ajoutez son format et son tarif CDF dans l’établissement actif, puis enregistrez votre stock réel. L’import ne crée ni stock ni tarif.

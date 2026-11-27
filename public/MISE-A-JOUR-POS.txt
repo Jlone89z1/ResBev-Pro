@@ -1,0 +1,9 @@
+ResBev Pro 1.6 — Point de vente et Catalogue
+
+Sur une version 1.6, mettez à jour les dossiers api et Public. Conservez config.php. Aucune migration supplémentaire.
+Sur une version 1.5, appliquez d’abord la migration 1.6 fournie, puis déployez le projet.
+Après remplacement, rechargez avec Ctrl+F5.
+
+Le POS présente la recherche, le filtre de catégorie et les vues grille et liste à gauche. Le panneau de vente à droite permet de construire le panier et de choisir le mode de règlement. Le stock affiché est indicatif et exprimé en formats vendables à l’emplacement choisi. Les articles fabriqués dépendent des ingrédients. Les dates reposent sur les lots présents et non expirés.
+
+Le bouton Encaisser la vente exige les permissions POS et Caisse, une session de caisse ouverte et une connexion au serveur. La création de la commande et son règlement CDF réussissent ensemble. L’envoi d’une commande au bar et à la cuisine reste disponible séparément, y compris via la file hors ligne existante. Pour Mobile Money et carte, renseignez la référence du paiement déjà effectué. L’encaissement direct ne déclenche pas de transfert chez un opérateur. Sélectionnez une fiche client pour un règlement à crédit. La monnaie à rendre est calculée en CDF. Le dernier ticket revient dans le panneau pendant la session du POS ; les autres tickets restent consultables en Caisse.

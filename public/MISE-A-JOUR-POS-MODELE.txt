@@ -1,0 +1,7 @@
+ResBev Pro 1.6 — Point de vente
+
+Sur WAMP, copier api et public du ZIP dans l'installation. Conserver config.php et la base. Recharger le POS. Aucun changement de schéma.
+
+Le POS affiche la commande à gauche et le catalogue à droite sur écran large. Sur téléphone, le catalogue apparaît en premier et la barre de panier permet d'accéder à la commande. « Emplacements » permet de choisir le stock de service et le bar.
+
+Les badges illustrés utilisent les icônes de l'application. Les tarifs sont ceux du site en CDF. Les produits sans format actif restent consultables dans « Articles à configurer ». Pour les vendre, configurer un format et un tarif CDF dans Produits, puis enregistrer le stock réel.
