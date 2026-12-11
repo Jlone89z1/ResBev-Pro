@@ -8,6 +8,7 @@ import 'bootstrap/dist/css/bootstrap.min.css'
 import '@fortawesome/fontawesome-free/css/fontawesome.min.css'
 import '@fortawesome/fontawesome-free/css/solid.min.css'
 import {Brand,ResBevLayout as WorkspaceChrome} from './components/ResBevLayout'
+import {CommandPalette} from './design/components'
 
 function pageModule(load,name) {
   let request
@@ -41,6 +42,7 @@ const Locations=pageModule(()=>import('./suite'),'Locations')
 const LotDirectory=pageModule(()=>import('./suite'),'LotDirectory')
 const Assets=pageModule(()=>import('./operations'),'Assets')
 const Depot=pageModule(()=>import('./operations'),'Depot')
+const DesignSystem=pageModule(()=>import('./design-system'),'DesignSystem')
 
 const routes = [
   ['dashboard','Tableau de bord','gauge-high',Dashboard],
@@ -72,7 +74,10 @@ const routes = [
   ['audit','Journal d’audit','clipboard-list',Admin,'admin'],
   ['exports','Exports et impressions','print',Exports,'catalog'],
   ['auth/security','Mon compte','user-circle',UserProfile],
+  ['design-system','Design system','palette',DesignSystem,'admin'],
 ]
+// Pages sans appel d'API (contenu statique).
+const staticPages=new Set(['design-system'])
 const menuGroups = [
   ['Principal',['dashboard']],
   ['Ventes',['pos','clients','cash','invoices']],
@@ -80,7 +85,7 @@ const menuGroups = [
   ['Restaurant',['pos?section=tables','kitchen','bar']],
   ['Finance',['office?section=expenses','accounting','reports','reports?section=result','exports']],
   ['Personnel',['waitstaff','office?section=staff','office']],
-  ['Admin',['admin','users','roles','audit','settings?section=notifications','settings']],
+  ['Admin',['admin','users','roles','audit','settings?section=notifications','settings','design-system']],
   ['Compte',['auth/security']],
 ]
 const sectionLinks = {
@@ -106,6 +111,7 @@ const descriptions = {
   locations:'Établissement actif et emplacements de stock.',
   users:'Comptes, affectations et sécurité.',
   roles:'Rôles et accès aux modules.',
+  'design-system':'Couleurs, typographies et composants de référence de l’interface.',
 }
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim()
 const newKey=()=>{
@@ -345,7 +351,7 @@ function Workspace({profile,setProfile}) {
       const attempt=++latest
       try {
         const endpoint=['lots','expiry'].includes(page)?page+'?paged=1&page_size=10':page
-        const result=await request(endpoint,{background})
+        const result=staticPages.has(page)?{}:await request(endpoint,{background})
         if(disposed||attempt!==latest)return
         cache.current.set(current,result);setData({key:current,result});setError('')
       }catch(e){
@@ -457,6 +463,7 @@ function Workspace({profile,setProfile}) {
     operator={operator} role={role} period={activeSite?.fiscal_period} navigation={navigation} tools={tools} contacts={{...brand,footerPhone:brand.footerPhone||activeSite?.receipt_phone}}
     open={responsive} collapsed={collapsed} onClose={()=>setResponsive(false)} onLogout={logout}
     onToggle={()=>{if(window.innerWidth<1024)setResponsive(v=>!v);else setCollapsed(v=>!v)}}>
+        <CommandPalette items={routes.filter(([path,,,,permission])=>hasAccess(permission)).map(([path,label,icon])=>({id:path,label,icon,group:menuGroups.find(([,paths])=>paths.includes(path))?.[0]}))} onSelect={item=>go(item.id)}/>
         {routeIssue&&<ErrorToast message={routeIssue}/>}
         {error&&<ErrorToast message={error}/>}
         {data?.key===current ? <PageBoundary key={current}><Suspense fallback={<LoadingShell/>}><Page key={page==='product-history'?current+route:current} {...{data:data.result,mutate,can,request,newKey,page,route,user:profile.user,sites:profile.sites,preferences:profile.preferences??{},modules:routes.filter(([path,,,,permission])=>path!=='auth/security'&&hasAccess(permission)).map(([path,label])=>[path,label]),theme,setTheme,brand,saveBrand,clearCache:()=>{cache.current.clear();setRefresh(n=>n+1)},scannerRequest,onProfile:async()=>setProfile(await api('auth/me')),site,posIdentity:storage,queue:queue.key===storage?queue.rows:[],sendOrder,

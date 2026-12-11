@@ -4,13 +4,16 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build": "vite build && node ../bin/build.mjs"
+    "build": "vite build && node ../bin/build.mjs",
+    "test": "vitest run"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
     "@fortawesome/fontawesome-free": "6.7.2",
     "bootstrap": "5.3.8",
@@ -24,6 +27,7 @@
   },
   "private": true,
   "devDependencies": {
-    "tailwindcss": "^3.4.19"
+    "tailwindcss": "^3.4.19",
+    "vitest": "^5.1.2"
   }
 }

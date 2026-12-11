@@ -5,81 +5,125 @@
   font-display: swap;
   src: url('@fontsource-variable/plus-jakarta-sans/files/plus-jakarta-sans-latin-wght-normal.woff2') format('woff2');
 }
+@font-face {
+  font-family: "Inter";
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2');
+}
+@font-face {
+  font-family: "JetBrains Mono";
+  font-weight: 100 800;
+  font-style: normal;
+  font-display: swap;
+  src: url('@fontsource-variable/jetbrains-mono/files/jetbrains-mono-latin-wght-normal.woff2') format('woff2');
+}
 @tailwind utilities;
 
 :root {
-  --rb-font: "Plus Jakarta Sans", system-ui, sans-serif;
-  --rb-white: #fff;
+  /* Charte ResBev Pro ERP V3.0 : couleurs de marque */
+  --rb-brand-forest: #064E3B;
+  --rb-brand-emerald: #059669;
+  --rb-brand-turquoise: #14B8A6;
+  --rb-brand-gold: #D4AF37;
+  --rb-brand-night: #0F172A;
+  --rb-status-error: #DC2626;
+  --rb-status-warning: #F59E0B;
+  --rb-status-success: #16A34A;
+  /* Typographies */
+  --rb-font: "Inter", system-ui, sans-serif;
+  --rb-font-heading: "Plus Jakarta Sans", "Inter", system-ui, sans-serif;
+  --rb-font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Rôles sémantiques (mode clair) */
+  --rb-white: #FFFFFF;
   --rb-black: #000;
-  --rb-paper: #fff;
-  --rb-bg: #edf7f5;
-  --rb-ink: #142d29;
-  --rb-muted: #49645f;
-  --rb-line: #ccdfdb;
-  --rb-accent: #08736a;
-  --rb-accent-strong: #075951;
-  --rb-accent-text: #08665d;
-  --rb-soft: #dcf2ee;
-  --rb-surface: #f6faf9;
-  --rb-side: #073e37;
-  --rb-side-hover: #14594f;
-  --rb-side-line: #39746a;
-  --rb-side-muted: #baddd5;
-  --rb-side-active: #10766d;
-  --rb-gold: #ffda79;
-  --rb-navy: #111e46;
-  --rb-focus: #0c9e91;
-  --rb-focus-ring: #0c9e9133;
-  --rb-positive-bg: #e6f7ec;
-  --rb-positive-text: #1c603d;
-  --rb-positive-line: #addbc2;
-  --rb-success: #16713f;
-  --rb-danger: #ae2634;
-  --rb-warning: #9d490b;
-  --rb-blue: #265eb6;
-  --rb-violet: #7143a6;
-  --rb-danger-bg: #fce7e9;
-  --rb-warning-bg: #fff1d9;
-  --rb-blue-bg: #e5efff;
-  --rb-radius: 14px;
+  --rb-paper: #FFFFFF;
+  --rb-bg: #F8FAFC;
+  --rb-ink: #1E293B;
+  --rb-muted: #64748B;
+  --rb-line: #E2E8F0;
+  --rb-accent: #064E3B;
+  --rb-accent-strong: #053B2D;
+  --rb-accent-text: #047857;
+  --rb-soft: #ECFDF5;
+  --rb-surface: #F1F5F9;
+  --rb-side: #064E3B;
+  --rb-side-hover: #0B5E48;
+  --rb-side-line: #1F6F59;
+  --rb-side-muted: #CDE9DF;
+  --rb-side-active: #047857;
+  --rb-gold: #D4AF37;
+  --rb-navy: #0F172A;
+  --rb-focus: #14B8A6;
+  --rb-focus-ring: #14B8A633;
+  --rb-positive-bg: #DCFCE7;
+  --rb-positive-text: #166534;
+  --rb-positive-line: #A7E3BF;
+  --rb-success: #15803D;
+  --rb-danger: #DC2626;
+  --rb-warning: #B45309;
+  --rb-blue: #1D4ED8;
+  --rb-violet: #6D28D9;
+  --rb-danger-bg: #FEE2E2;
+  --rb-warning-bg: #FEF3C7;
+  --rb-blue-bg: #DBEAFE;
+  /* Formes, espacements, ombres */
+  --rb-radius: 12px;
   --rb-radius-control: 8px;
+  --rb-space-1: 4px;
+  --rb-space-2: 8px;
+  --rb-space-3: 12px;
+  --rb-space-4: 16px;
+  --rb-space-5: 24px;
+  --rb-space-6: 32px;
+  --rb-control-height: 40px;
   --rb-sidebar-width: 260px;
   --rb-footer-space: 48px;
-  --rb-shadow: 0 3px 12px #12423914;
+  --rb-shadow: 0 1px 2px #0F172A0F, 0 2px 8px #0F172A0A;
   --rb-header-height: 64px;
-  --rb-overlay: #061e1b80;
+  --rb-overlay: #0F172A80;
   --rb-print-ink: #111;
   --rb-print-paper: #fff;
-  --rb-action-green: #8ae8ac;
-  --rb-action-orange: #ffca80;
-  --rb-action-violet: #e0c0ff;
-  --rb-action-red: #ffc0c6;
+  --rb-action-green: #A7F3D0;
+  --rb-action-orange: #FDE68A;
+  --rb-action-violet: #DDD6FE;
+  --rb-action-red: #FECACA;
   color-scheme: light;
   font: 15px/1.55 var(--rb-font);
 }
 :root[data-theme=dark] {
-  --rb-paper: #172726;
-  --rb-bg: #101c1c;
-  --rb-ink: #edf8f5;
-  --rb-muted: #b3cdc5;
-  --rb-line: #36524e;
-  --rb-accent: #08756a;
-  --rb-accent-strong: #096256;
-  --rb-accent-text: #9be5d7;
-  --rb-soft: #203c38;
-  --rb-surface: #1d302f;
-  --rb-danger: #ffa6af;
-  --rb-warning: #ffc87e;
-  --rb-blue: #89b6ff;
-  --rb-violet: #d3b1ff;
-  --rb-pos-surface: #202c2a;
-  --rb-pos-line: #425651;
-  --rb-pos-change: #4f4228;
-  --rb-pos-icon-bg: #625131;
-  --rb-success: #177344;
-  --rb-shadow: 0 3px 12px #0004;
+  --rb-paper: #1E293B;
+  --rb-bg: #0F172A;
+  --rb-ink: #F1F5F9;
+  --rb-muted: #94A3B8;
+  --rb-line: #334155;
+  --rb-accent: #047857;
+  --rb-accent-strong: #065F46;
+  --rb-accent-text: #34D399;
+  --rb-soft: #12352D;
+  --rb-surface: #172033;
+  --rb-side: #052E24;
+  --rb-side-hover: #0A4535;
+  --rb-side-line: #14533F;
+  --rb-danger: #F87171;
+  --rb-warning: #FBBF24;
+  --rb-blue: #93C5FD;
+  --rb-violet: #C4B5FD;
+  --rb-danger-bg: #3B1219;
+  --rb-warning-bg: #3A2A0B;
+  --rb-blue-bg: #172554;
+  --rb-positive-bg: #0F2E1D;
+  --rb-positive-text: #86EFAC;
+  --rb-pos-surface: #1A2538;
+  --rb-pos-line: #334155;
+  --rb-pos-change: #3A2E12;
+  --rb-pos-icon-bg: #4A3A16;
+  --rb-success: #4ADE80;
+  --rb-shadow: 0 2px 10px #0006;
   color-scheme: dark;
 }
+
 
 :root {
   --rb-drawer-shadow: #16284126;
@@ -810,3 +854,7 @@ progress { accent-color: var(--rb-blue); }
 .rb-barcode-paper { fill: var(--rb-print-paper); }
 .rb-barcode-ink { fill: var(--rb-print-ink); }
 .suite-layout .sidebar .mark i { color: inherit; }
+
+/* Phase 2 : typographies par rôle */
+h1, h2, h3, h4, .brand, .login-heading h1, .metric strong, .figure, .dashboard-kpi strong { font-family: var(--rb-font-heading); }
+code, kbd, samp, .mono, .rb-ref { font-family: var(--rb-font-mono); font-size: .92em; }
