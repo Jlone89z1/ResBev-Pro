@@ -21,7 +21,7 @@ function campaignView(): array
             FROM stock_campaign_lines l JOIN products p ON p.id=l.product_id WHERE l.campaign_id=? ORDER BY p.name",[$id]);
     }
     return ['campaigns'=>$campaigns,'lines'=>$lines,'warehouses'=>rows('SELECT id,name FROM warehouses WHERE site_id=? ORDER BY name',[site()]),
-        'products'=>rows('SELECT id,name,sku FROM products WHERE active=1 ORDER BY name')];
+        'products'=>rows('SELECT id,name,sku FROM products WHERE active=1 AND company_id=? ORDER BY name',[company()])];
 }
 
 function campaignAction(array $d): array
@@ -33,8 +33,8 @@ function campaignAction(array $d): array
         $open = q("SELECT id FROM stock_campaigns WHERE warehouse_id=? AND state IN ('counting','submitted') LIMIT 1 FOR UPDATE",[$warehouse])->fetch();
         if ($open) fail('Une campagne est déjà ouverte pour ce dépôt.',409);
         $product = empty($d['product_id']) ? null : id($d,'product_id');
-        $products = $product ? [one('SELECT id FROM products WHERE id=? AND active=1',[$product])] :
-            rows('SELECT p.id FROM products p LEFT JOIN stock_levels l ON l.product_id=p.id AND l.warehouse_id=? WHERE l.product_id IS NOT NULL AND (p.active=1 OR l.qty<>0) ORDER BY p.id',[$warehouse]);
+        $products = $product ? [product($product,'active=1')] :
+            rows('SELECT p.id FROM products p LEFT JOIN stock_levels l ON l.product_id=p.id AND l.warehouse_id=? WHERE l.product_id IS NOT NULL AND p.company_id=? AND (p.active=1 OR l.qty<>0) ORDER BY p.id',[$warehouse,company()]);
         if (!$products) fail('Aucun article suivi dans ce dépôt. Sélectionnez un article pour un inventaire ciblé.');
         $key = insert('INSERT INTO stock_campaigns(warehouse_id,title,created_by) VALUES(?,?,?)',[$warehouse,field($d,'title'),actor()]);
         foreach ($products as $row) {

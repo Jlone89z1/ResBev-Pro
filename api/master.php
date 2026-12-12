@@ -47,8 +47,8 @@ function master(array $d): array
             if ($barcode !== '' && (!preg_match('/^[A-Z0-9][A-Z0-9._-]*$/D',$barcode) || str_starts_with($barcode,'RB-'))) {
                 fail('Code-barres fournisseur invalide. Le préfixe RB- est réservé aux étiquettes internes.');
             }
-            if ($barcode !== '' && q('SELECT id FROM products WHERE supplier_barcode=? AND id<>?',[
-                $barcode,empty($d['id']) ? 0 : id($d,'id'),
+            if ($barcode !== '' && q('SELECT id FROM products WHERE supplier_barcode=? AND id<>? AND company_id=?',[
+                $barcode,empty($d['id']) ? 0 : id($d,'id'),company(),
             ])->fetch()) fail('Ce code-barres fournisseur est déjà attribué.',409);
             $record['supplier_barcode'] = $barcode === '' ? null : $barcode;
         }
@@ -63,6 +63,8 @@ function master(array $d): array
         } else $record['price'] = 0;
     }
     if ($table !== 'products') $record['site_id'] = site();
+    elseif (empty($d['id'])) $record['company_id'] = company();
+    if ($table === 'offers') product($record['product_id']);
     if ($table === 'customers' && !empty($d['id']) && $record['credit_limit'] < scoped('customers',id($d,'id'),true)['balance']) fail('Le plafond doit couvrir le solde actuel.',409);
     if ($table === 'offers' && $record['factor'] > 100000) fail('Facteur de conversion trop élevé.');
     if ($table === 'products' && $record['lead_days'] > 365) fail('Délai maximal de 365 jours.');
@@ -71,7 +73,7 @@ function master(array $d): array
     $key = empty($d['id']) ? 0 : id($d,'id');
     if ($key) {
         if ($table === 'products') {
-            $original = one('SELECT id,base_unit FROM products WHERE id=? FOR UPDATE',[$key]);
+            $original = product($key,'',true);
             if ($original['base_unit'] !== $record['base_unit']) {
                 $used = q('SELECT product_id FROM stock_levels WHERE product_id=? LIMIT 1',[$key])->fetch()
                     || q('SELECT product_id FROM offers WHERE product_id=? LIMIT 1',[$key])->fetch()
@@ -107,10 +109,10 @@ function recipe(array $d): array
 {
     need('catalog');
     $product = id($d,'product_id');
-    one('SELECT id FROM products WHERE id=? FOR UPDATE',[$product]);
+    product($product,'',true);
     $ingredient = id($d,'ingredient_id');
     if ($product === $ingredient) fail('Recette circulaire.');
-    one('SELECT id FROM products WHERE id=?',[$ingredient]);
+    product($ingredient);
     $qty = round(number($d,'qty',0,100000),3);
     if ($qty == 0) q('DELETE FROM recipe_items WHERE product_id=? AND ingredient_id=?',[$product,$ingredient]);
     else q('INSERT INTO recipe_items VALUES(?,?,?) ON DUPLICATE KEY UPDATE quantity=?',[$product,$ingredient,$qty,$qty]);
@@ -175,10 +177,12 @@ function shift(array $d): array
 function administration(array $d): array
 {
     need('admin');
-    $action = choice($d,'action',['site','user','role','stock_policy','assign','unassign','user_status','reset','user_edit','revoke_sessions','reset_mfa','create_role','delete_role']);
+    $action = choice($d,'action',['site','user','role','stock_policy','assign','unassign','user_status','reset','user_edit','revoke_sessions','reset_mfa','create_role','delete_role','site_role','company']);
     $key = site();
     if ($action === 'site') {
-        $key = insert('INSERT INTO sites(name) VALUES(?)',[field($d,'name')]);
+        $name = field($d,'name');
+        if (q('SELECT id FROM sites WHERE company_id=? AND name=?',[company(),$name])->fetch()) fail('Un établissement porte déjà ce nom.',409);
+        $key = insert('INSERT INTO sites(company_id,name) VALUES(?,?)',[company(),$name]);
         q("INSERT INTO warehouses(site_id,name) VALUES(?,'Dépôt principal')",[$key]);
     }
     if ($action === 'stock_policy') {
@@ -187,29 +191,43 @@ function administration(array $d): array
     if ($action === 'user') {
         $email = strtolower(field($d,'email',190));
         if (!filter_var($email,FILTER_VALIDATE_EMAIL)) fail('Adresse e-mail invalide.');
-        $role = one('SELECT code FROM role_directory WHERE code=? FOR UPDATE',[field($d,'role',30)])['code'];
+        $role = companyRole(field($d,'role',30));
         $password = field($d,'password',72);
         if (strlen($password)<12) fail('Mot de passe de 12 caractères minimum.');
-        $key = insert('INSERT INTO users(email,password_hash,role) VALUES(?,?,?)',[$email,password_hash($password,PASSWORD_DEFAULT),$role]);
-        q('INSERT INTO user_sites VALUES(?,?)',[$key,site()]);
+        if (q('SELECT id FROM users WHERE email=?',[$email])->fetch()) fail('Cette adresse e-mail est déjà utilisée.',409);
+        $key = insert('INSERT INTO users(company_id,email,password_hash,role) VALUES(?,?,?,?)',[company(),$email,password_hash($password,PASSWORD_DEFAULT),$role]);
+        q('INSERT INTO user_sites(user_id,site_id) VALUES(?,?)',[$key,site()]);
     }
     if (in_array($action,['create_role','delete_role'],true)) {
         $code = field($d,'code',30);
         if (!preg_match('/^[a-z][a-z0-9_]{1,29}$/D',$code) || $code === 'admin') fail('Code de rôle réservé ou invalide.');
-        if ($action === 'create_role') q('INSERT INTO role_directory(code,label) VALUES(?,?)',[$code,field($d,'label',100)]);
+        if ($action === 'create_role') {
+            if (q('SELECT code FROM role_directory WHERE company_id=? AND code=?',[company(),$code])->fetch()) fail('Ce code de rôle existe déjà.',409);
+            q('INSERT INTO role_directory(company_id,code,label) VALUES(?,?,?)',[company(),$code,field($d,'label',100)]);
+        }
         else {
-            $role = one('SELECT * FROM role_directory WHERE code=? FOR UPDATE',[$code]);
-            if ($role['builtin'] || q('SELECT id FROM users WHERE role=? LIMIT 1 FOR UPDATE',[$code])->fetch()) fail('Ce rôle est intégré ou affecté à un compte.',409);
-            q('DELETE FROM role_permissions WHERE role=?',[$code]);
-            q('DELETE FROM role_directory WHERE code=?',[$code]);
+            $role = one('SELECT * FROM role_directory WHERE company_id=? AND code=? FOR UPDATE',[company(),$code]);
+            $used = q('SELECT id FROM users WHERE company_id=? AND role=? LIMIT 1 FOR UPDATE',[company(),$code])->fetch()
+                || q('SELECT us.user_id FROM user_sites us JOIN users u ON u.id=us.user_id WHERE u.company_id=? AND us.role=? LIMIT 1',[company(),$code])->fetch();
+            if ($role['builtin'] || $used) fail('Ce rôle est intégré ou affecté à un compte.',409);
+            q('DELETE FROM role_permissions WHERE company_id=? AND role=?',[company(),$code]);
+            q('DELETE FROM role_directory WHERE company_id=? AND code=?',[company(),$code]);
         }
         audit('admin.'.$action,$code);
         return ['code'=>$code];
     }
-    if (in_array($action,['assign','unassign','user_status','reset','user_edit','revoke_sessions','reset_mfa'],true)) {
+    if (in_array($action,['assign','unassign','user_status','reset','user_edit','revoke_sessions','reset_mfa','site_role'],true)) {
         $key = id($d,'user_id');
-        one("SELECT id FROM users WHERE id=? AND role<>'admin' FOR UPDATE",[$key]);
-        if ($action === 'assign') q('INSERT IGNORE INTO user_sites VALUES(?,?)',[$key,site()]);
+        one("SELECT id FROM users WHERE id=? AND company_id=? AND role<>'admin' FOR UPDATE",[$key,company()]);
+        if ($action === 'site_role') {
+            one('SELECT user_id FROM user_sites WHERE user_id=? AND site_id=? FOR UPDATE',[$key,site()]);
+            $siteRole = field($d,'role',30,true);
+            $siteRole = $siteRole === '' ? null : companyRole($siteRole);
+            q('UPDATE user_sites SET role=? WHERE user_id=? AND site_id=?',[$siteRole,$key,site()]);
+            audit('admin.site_role',(string)$key,['role'=>$siteRole]);
+            return ['id'=>$key];
+        }
+        if ($action === 'assign') q('INSERT IGNORE INTO user_sites(user_id,site_id) VALUES(?,?)',[$key,site()]);
         if ($action === 'user_status') q('UPDATE users SET active=? WHERE id=?',[(int)choice($d,'active',['0','1']),$key]);
         if ($action === 'unassign') q('DELETE FROM user_sites WHERE user_id=? AND site_id=?',[$key,site()]);
         if ($action === 'revoke_sessions') revokeSessions($key);
@@ -221,7 +239,8 @@ function administration(array $d): array
         if ($action === 'user_edit') {
             $email = strtolower(field($d,'email',190));
             if (!filter_var($email,FILTER_VALIDATE_EMAIL)) fail('Adresse e-mail invalide.');
-            $role = one('SELECT code FROM role_directory WHERE code=? FOR UPDATE',[field($d,'role',30)])['code'];
+            $role = companyRole(field($d,'role',30));
+            if (q('SELECT id FROM users WHERE email=? AND id<>?',[$email,$key])->fetch()) fail('Cette adresse e-mail est déjà utilisée.',409);
             q('UPDATE users SET email=?,display_name=?,role=?,auth_version=auth_version+1 WHERE id=?',[
                 $email,field($d,'display_name',150,true),$role,$key,
             ]);
@@ -235,14 +254,49 @@ function administration(array $d): array
             revokeSessions($key);
         }
     }
+    if ($action === 'company') return companySave($d);
     if ($action === 'role') {
-        $role = one('SELECT code FROM role_directory WHERE code=? FOR UPDATE',[field($d,'role',30)])['code'];
+        $role = companyRole(field($d,'role',30));
         $permission = choice($d,'permission',['catalog','stock','stock.validate','purchase','pos','cancel','kitchen','bar','cash','reports','master','accounting','settings','waitstaff']);
-        if (choice($d,'enabled',['0','1']) === '1') q('INSERT IGNORE INTO role_permissions VALUES(?,?)',[$role,$permission]);
-        else q('DELETE FROM role_permissions WHERE role=? AND permission=?',[$role,$permission]);
+        if (choice($d,'enabled',['0','1']) === '1') q('INSERT IGNORE INTO role_permissions(company_id,role,permission) VALUES(?,?,?)',[company(),$role,$permission]);
+        else q('DELETE FROM role_permissions WHERE company_id=? AND role=? AND permission=?',[company(),$role,$permission]);
         audit('admin.role',(string)$key,['role'=>$role,'permission'=>$permission,'enabled'=>$d['enabled']]);
         return ['id'=>$key];
     }
     audit('admin.'.$action,(string)$key,$action === 'user_status' ? ['active'=>$d['active']] : []);
     return ['id'=>$key];
+}
+
+function companyRole(string $code): string
+{
+    if ($code === 'admin') fail('Le rôle administrateur ne s’attribue pas depuis cet écran.');
+    return one('SELECT code FROM role_directory WHERE company_id=? AND code=? FOR UPDATE',[company(),$code])['code'];
+}
+
+function companyView(): array
+{
+    need('admin');
+    return ['company'=>one('SELECT * FROM companies WHERE id=?',[company()]),
+        'sites'=>rows('SELECT id,name,pos_lock_minutes FROM sites WHERE company_id=? ORDER BY id',[company()])];
+}
+
+function companySave(array $d): array
+{
+    need('admin');
+    $current = one('SELECT settings_revision FROM companies WHERE id=? FOR UPDATE',[company()]);
+    if ((string)$current['settings_revision'] !== (string)($d['settings_revision'] ?? '')) {
+        fail('La fiche entreprise a changé. Rouvrez cette page pour charger la dernière version.',409);
+    }
+    $email = strtolower(field($d,'email',190,true));
+    if ($email !== '' && !filter_var($email,FILTER_VALIDATE_EMAIL)) fail('Adresse e-mail invalide.');
+    $mfa = choice($d,'mfa_required_admin',['0','1']);
+    if ($mfa === '1' && !q('SELECT totp_secret FROM users WHERE id=?',[actor()])->fetchColumn()) {
+        fail('Activez d’abord votre propre double authentification avant de l’imposer aux administrateurs.',409);
+    }
+    q('UPDATE companies SET name=?,legal_name=?,rccm=?,id_nat=?,nif=?,address=?,phone=?,email=?,mfa_required_admin=?,settings_revision=settings_revision+1 WHERE id=?',[
+        field($d,'name'),field($d,'legal_name',190,true),field($d,'rccm',60,true),field($d,'id_nat',60,true),field($d,'nif',60,true),
+        field($d,'address',190,true),field($d,'phone',60,true),$email,(int)$mfa,company(),
+    ]);
+    audit('company.save',(string)company(),['revision'=>(int)$current['settings_revision']+1,'mfa_required_admin'=>$mfa]);
+    return ['saved'=>true];
 }

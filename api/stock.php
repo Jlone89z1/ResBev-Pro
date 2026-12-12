@@ -77,7 +77,7 @@ function stockAction(array $d): array
     $warehouse = id($d,'warehouse_id');
     scoped('warehouses',$warehouse);
     $product = id($d,'product_id');
-    one('SELECT id FROM products WHERE id=?',[$product]);
+    product($product);
     $type = choice($d,'type',['receipt','loss','transfer','count','return','internal']);
     $reference = field($d,'reference',70);
     $qty = round(number($d,'qty',$type === 'count' ? 0 : 0.001,1000000),3);
@@ -139,7 +139,7 @@ function purchase(array $d): array
         $purchase = insert('INSERT INTO purchase_orders(supplier_id,warehouse_id) VALUES(?,?)',[$supplier['id'],$warehouse['id']]);
         foreach (items($d,'lines') as $line) {
             q('INSERT INTO purchase_lines(purchase_id,product_id,qty,cost) VALUES(?,?,?,?)',[
-                $purchase,id($line,'product_id'),round(number($line,'qty',0.001,1000000),3),number($line,'cost'),
+                $purchase,(int)product(id($line,'product_id'))['id'],round(number($line,'qty',0.001,1000000),3),number($line,'cost'),
             ]);
         }
     } else {

@@ -43,6 +43,7 @@ const LotDirectory=pageModule(()=>import('./suite'),'LotDirectory')
 const Assets=pageModule(()=>import('./operations'),'Assets')
 const Depot=pageModule(()=>import('./operations'),'Depot')
 const DesignSystem=pageModule(()=>import('./design-system'),'DesignSystem')
+const Company=pageModule(()=>import('./admin'),'Company')
 
 const routes = [
   ['dashboard','Tableau de bord','gauge-high',Dashboard],
@@ -64,6 +65,7 @@ const routes = [
   ['office','Bureau et équipe','briefcase',Office,'master'],
   ['settings','Paramètres','sliders',Settings,'settings'],
   ['admin','Administration','user-shield',Admin,'admin'],
+  ['company','Entreprise','building-columns',Company,'admin'],
   ['lots','Répertoire des lots','boxes-stacked',LotDirectory,'stock'],
   ['expiry','Péremptions','calendar-days',LotDirectory,'stock'],
   ['invoices','Facturation','file-invoice',Invoices,'cash'],
@@ -85,7 +87,7 @@ const menuGroups = [
   ['Restaurant',['pos?section=tables','kitchen','bar']],
   ['Finance',['office?section=expenses','accounting','reports','reports?section=result','exports']],
   ['Personnel',['waitstaff','office?section=staff','office']],
-  ['Admin',['admin','users','roles','audit','settings?section=notifications','settings','design-system']],
+  ['Admin',['admin','company','users','roles','audit','settings?section=notifications','settings','design-system']],
   ['Compte',['auth/security']],
 ]
 const sectionLinks = {
@@ -310,9 +312,12 @@ function Workspace({profile,setProfile}) {
   const cache=useRef(new Map())
   const flushing=useRef(false)
   const storage='resbev.queue.'+profile.user.id+'.'+site
-  const can=permission=>profile.user.role==='admin'||profile.permissions.includes(permission)
+  // Permissions de l'établissement actif (un compte peut avoir un rôle différent selon le site).
+  const access=profile.site_access?.[site]
+  const can=permission=>access?access.role==='admin'||access.permissions.includes(permission):profile.user.role==='admin'||profile.permissions.includes(permission)
+  const mfaGate=!!profile.user.mfa_setup_required
   const hasAccess=permission=>!permission||(Array.isArray(permission)?permission.some(can):can(permission))
-  const target=routes.find(([path])=>path===route.split('?')[0])
+  const target=routes.find(([path])=>path===(mfaGate?'auth/security':route.split('?')[0]))
   const blocked=target&&!hasAccess(target[4])
   const active=target&&!blocked?target:routes[0]
   const routeIssue=blocked?'Votre compte ne peut pas ouvrir cette page.':!target?'Cette page est introuvable.':null
@@ -357,6 +362,7 @@ function Workspace({profile,setProfile}) {
       }catch(e){
         if(disposed||attempt!==latest)return
         if(e.status===401){setProfile(null);return}
+        if(e.status===423){setProfile(p=>({...p,locked:true}));return}
         const cached=cache.current.get(current)
         if(cached)setData({key:current,result:cached})
         setError(e.message)
@@ -383,7 +389,7 @@ function Workspace({profile,setProfile}) {
       setError('');setRefresh(n=>n+1)
       if(path==='admin'&&data.action==='site')setProfile(await api('auth/me'))
       return result
-    } catch(e) {if(e.status===401)setProfile(null);throw e}
+    } catch(e) {if(e.status===401)setProfile(null);if(e.status===423)setProfile(p=>({...p,locked:true}));throw e}
   }
   async function flush(entries,manual=false) {
     if(flushing.current)return
@@ -422,8 +428,14 @@ function Workspace({profile,setProfile}) {
     catch(e){if(e.status===401)setProfile(null);else setError(e.message)}
   }
   const operator=profile.user.display_name||profile.user.email
-  const role=profile.user.is_super_admin?'SuperAdmin':({admin:'Administrateur',manager:'Gérant',cashier:'Caissier',waiter:'Serveur',storekeeper:'Magasinier'}[profile.user.role]||profile.user.role)
+  const siteRole=access?.role??profile.user.role
+  const role=profile.user.is_super_admin?'SuperAdmin':({admin:'Administrateur',gerant:'Gérant',caissier:'Caissier',serveur:'Serveur',magasinier:'Magasinier',comptable:'Comptable',barman:'Barman',cuisinier:'Cuisinier'}[siteRole]||siteRole)
+  async function lock(){
+    try {await request('auth/lock',{data:{}});setProfile(p=>({...p,locked:true}))}
+    catch(e){if(e.status===401)setProfile(null);else setError(e.message)}
+  }
   const activeSite=profile.sites.find(row=>String(row.id)===site)
+  useIdleLock(Number(profile.user.has_pin)?Number(activeSite?.pos_lock_minutes||0):0,lock)
   const navigation=<>
       <input className="form-control form-control-sm module-search" aria-label="Rechercher un module" placeholder="Rechercher un module…" value={moduleSearch}
         onChange={e=>setModuleSearch(e.target.value)} />
@@ -449,6 +461,7 @@ function Workspace({profile,setProfile}) {
           <Button type="button" aria-label="Actualiser la page" onClick={()=>setRefresh(value=>value+1)}><i className="fa-solid fa-arrows-rotate" aria-hidden="true"/></Button>
           {can('pos')&&<Button type="button" aria-label="Scanner un article" onClick={()=>{go('pos');setScannerRequest(n=>n+1)}}><i className="fa-solid fa-barcode" aria-hidden="true"/> <span>Scanner</span></Button>}
           {can('stock')&&<Button type="button" aria-label="Péremptions" onClick={()=>go('expiry')}><i className="fa-solid fa-bell" aria-hidden="true"/></Button>}
+          {!!Number(profile.user.has_pin)&&<Button type="button" aria-label="Verrouiller le poste" title="Verrouiller le poste" onClick={lock}><i className="fa-solid fa-lock" aria-hidden="true"/></Button>}
           <div className="rb-theme-choice" role="group" aria-label="Thème">
             {[['light','Mode clair'],['dark','Mode sombre']].map(([mode,label])=><Button key={mode} className="rb-theme-dot" data-mode={mode}
               aria-label={label} title={label} aria-pressed={theme===mode} onClick={()=>setTheme(mode)}/>)}
@@ -464,12 +477,57 @@ function Workspace({profile,setProfile}) {
     open={responsive} collapsed={collapsed} onClose={()=>setResponsive(false)} onLogout={logout}
     onToggle={()=>{if(window.innerWidth<1024)setResponsive(v=>!v);else setCollapsed(v=>!v)}}>
         <CommandPalette items={routes.filter(([path,,,,permission])=>hasAccess(permission)).map(([path,label,icon])=>({id:path,label,icon,group:menuGroups.find(([,paths])=>paths.includes(path))?.[0]}))} onSelect={item=>go(item.id)}/>
+        {mfaGate&&<ErrorToast message="Votre entreprise impose la double authentification aux administrateurs. Activez-la ci-dessous pour accéder aux autres pages."/>}
         {routeIssue&&<ErrorToast message={routeIssue}/>}
         {error&&<ErrorToast message={error}/>}
         {data?.key===current ? <PageBoundary key={current}><Suspense fallback={<LoadingShell/>}><Page key={page==='product-history'?current+route:current} {...{data:data.result,mutate,can,request,newKey,page,route,user:profile.user,sites:profile.sites,preferences:profile.preferences??{},modules:routes.filter(([path,,,,permission])=>path!=='auth/security'&&hasAccess(permission)).map(([path,label])=>[path,label]),theme,setTheme,brand,saveBrand,clearCache:()=>{cache.current.clear();setRefresh(n=>n+1)},scannerRequest,onProfile:async()=>setProfile(await api('auth/me')),site,posIdentity:storage,queue:queue.key===storage?queue.rows:[],sendOrder,
           replay:entry=>flush([entry],true),discard:entry=>updateQueue(storage,x=>x.filter(v=>v.key!==entry.key))}}/></Suspense></PageBoundary> :
           !error&&<LoadingShell message="Récupération des données du site…"/>}
   </WorkspaceChrome>
+}
+
+/** Verrouille le poste après N minutes sans clavier, souris ni toucher (0 = désactivé). */
+function useIdleLock(minutes,onLock) {
+  const latest=useRef(onLock)
+  latest.current=onLock
+  useEffect(()=>{
+    if(!minutes)return
+    let last=Date.now()
+    const touch=()=>{last=Date.now()}
+    const events=['pointerdown','keydown','wheel','touchstart']
+    events.forEach(name=>window.addEventListener(name,touch,{passive:true}))
+    const timer=setInterval(()=>{if(Date.now()-last>=minutes*60000){last=Date.now();latest.current()}},15000)
+    return()=>{clearInterval(timer);events.forEach(name=>window.removeEventListener(name,touch))}
+  },[minutes])
+}
+
+function LockScreen({profile,onUnlock,onLogout}) {
+  const [error,setError]=useState('')
+  const [busy,setBusy]=useState(false)
+  const name=profile.user.display_name||profile.user.email
+  return <main className="login rb-lock">
+    <div className="login-card">
+    <div className="login-illustration"><Brand/><p>Poste protégé par code PIN</p></div>
+    <section className="login-panel" aria-labelledby="lock-title"><form className="rb-lock-form" onSubmit={async e=>{
+      e.preventDefault()
+      const form=e.currentTarget
+      setBusy(true);setError('')
+      try {await onUnlock(new FormData(form).get('pin'))}
+      catch(err){if(err.status===401)await onLogout();else{setError(err.message);form.reset()}}
+      finally{setBusy(false)}
+    }}>
+      <div className="login-heading"><h1 id="lock-title"><i className="fa-solid fa-lock me-2" aria-hidden="true"/>Poste verrouillé</h1>
+        <p>Session de <strong>{name}</strong>. Saisissez votre code PIN pour reprendre.</p></div>
+      <label className="rb-field"><span className="form-label">Code PIN</span>
+        <input className="form-control rb-input rb-pin" name="pin" type="password" inputMode="numeric" pattern="[0-9]{4,6}" maxLength={6}
+          autoComplete="off" autoFocus required aria-describedby="lock-help"/></label>
+      <small id="lock-help" className="rb-help">5 erreurs ferment la session.</small>
+      {error&&<p className="rb-lock-error" role="alert">{error}</p>}
+      <Button type="submit" className="btn btn-primary primary" disabled={busy}>{busy?'Vérification…':'Déverrouiller'}</Button>
+      <Button type="button" className="secondary" onClick={onLogout}>Changer d’utilisateur</Button>
+    </form></section>
+    </div>
+  </main>
 }
 
 function App(){
@@ -486,6 +544,8 @@ function App(){
   if(menu)return <PublicMenu site={menu}/>
   if(profile===undefined)return <main className="public-menu"><Brand/><LoadingShell/></main>
   if(!profile)return <Login onLogin={async data=>{const result=await api('auth/login',{data});if(result.mfa_required)return result;setProfile(await api('auth/me'))}}/>
+  if(profile.locked)return <LockScreen profile={profile} onUnlock={async pin=>{await api('auth/unlock',{data:{pin},csrf:profile.csrf});setProfile(await api('auth/me'))}}
+    onLogout={async()=>{try{await api('auth/logout',{data:{},csrf:profile.csrf})}catch{}setProfile(null)}}/>
   return <Workspace profile={profile} setProfile={setProfile}/>
 }
 

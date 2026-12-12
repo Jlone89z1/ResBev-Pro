@@ -56,7 +56,7 @@ try {
             q('INSERT INTO login_limits VALUES(?,0,NOW()) ON DUPLICATE KEY UPDATE identity=identity',[$identity]);
             $limit = one('SELECT attempts,TIMESTAMPDIFF(SECOND,last_attempt,NOW()) AS seconds FROM login_limits WHERE identity=? FOR UPDATE',[$identity]);
             if ($limit['attempts']>=5 && $limit['seconds']<900) return false;
-            $account = q('SELECT * FROM users WHERE email=? AND active=1 FOR UPDATE',[$email])->fetch();
+            $account = q('SELECT u.* FROM users u JOIN companies c ON c.id=u.company_id WHERE u.email=? AND u.active=1 AND c.active=1 FOR UPDATE',[$email])->fetch();
             $valid = password_verify($password,$account['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.');
             if ($account && $valid && $account['totp_secret']) {
                 if ($otp === '') return ['mfa_required'=>true];
@@ -73,6 +73,7 @@ try {
                 return false;
             }
             q('DELETE FROM login_limits WHERE identity=?',[$identity]);
+            q('UPDATE users SET pin_failures=0 WHERE id=?',[$account['id']]);
             return $account;
         });
         if (!$user) fail('Identifiants incorrects ou accès temporairement bloqué.',401);
@@ -88,24 +89,45 @@ try {
         session_destroy();
         fail('Connectez-vous pour continuer.',401);
     }
-    $user = q('SELECT id,email,display_name,role,auth_version FROM users WHERE id=? AND active=1',[$_SESSION['user']])->fetch();
+    $user = q('SELECT u.id,u.company_id,u.email,u.display_name,u.role,u.auth_version,u.totp_secret IS NOT NULL AS mfa,u.pin_hash IS NOT NULL AS has_pin,c.name AS company_name,c.mfa_required_admin
+        FROM users u JOIN companies c ON c.id=u.company_id WHERE u.id=? AND u.active=1 AND c.active=1',[$_SESSION['user']])->fetch();
     if (!$user || (int)$user['auth_version'] !== ($_SESSION['version'] ?? 0)) fail('Connectez-vous à nouveau.',401);
     unset($user['auth_version']);
+    $mfaSetupRequired = $user['role']==='admin' && $user['mfa_required_admin'] && !$user['mfa'];
+    unset($user['mfa_required_admin'],$user['mfa']);
+    $user['mfa_setup_required'] = $mfaSetupRequired;
     validateSession((int)$user['id']);
     $csrf = $_SESSION['csrf'];
     if ($method === 'POST' || $route === 'auth/me' || empty($_SERVER['HTTP_X_BACKGROUND'])) $_SESSION['seen'] = time();
     if ($method === 'POST' && !hash_equals($csrf,$_SERVER['HTTP_X_CSRF_TOKEN'] ?? '')) fail('Session de formulaire expirée.',403);
-    if ($route === 'auth/security' && in_array($method,['GET','POST'],true)) response(['data'=>securitySettings($method,$data,$user)]);
     if ($route === 'auth/logout' && $method === 'POST') {
         $_SESSION = [];
         q('UPDATE auth_sessions SET revoked_at=NOW() WHERE id=?',[sessionDigest()]);
         session_destroy();
         response(['data'=>['ok'=>true]]);
     }
+    $company = (int)$user['company_id'];
+    $sites = $user['role'] === 'admin' ? rows("SELECT id,name,NULL AS site_role FROM sites WHERE company_id=? ORDER BY id",[$company]) :
+        rows('SELECT s.id,s.name,u.role AS site_role FROM sites s JOIN user_sites u ON u.site_id=s.id WHERE u.user_id=? AND s.company_id=? ORDER BY s.id',[$user['id'],$company]);
+    if ($route === 'auth/lock' && $method === 'POST') {
+        $_SESSION['locked'] = true;
+        response(['data'=>['locked'=>true]]);
+    }
+    if ($route === 'auth/unlock' && $method === 'POST') response(['data'=>unlockWithPin($user,$data,$sites)]);
+    $locked = !empty($_SESSION['locked']);
+    if ($locked && $route !== 'auth/me') fail('Poste verrouillé. Saisissez votre code PIN.',423);
+    if ($mfaSetupRequired && !in_array($route,['auth/me','auth/security'],true)) fail('Activez la double authentification dans « Mon profil » avant de continuer.',403);
+    if ($route === 'auth/security' && in_array($method,['GET','POST'],true)) response(['data'=>securitySettings($method,$data,$user)]);
     session_write_close();
-    $sites = $user['role'] === 'admin' ? rows('SELECT id,name FROM sites ORDER BY id') :
-        rows('SELECT s.id,s.name FROM sites s JOIN user_sites u ON u.site_id=s.id WHERE u.user_id=? ORDER BY s.id',[$user['id']]);
-    $permissions = array_column(rows('SELECT permission FROM role_permissions WHERE role=?',[$user['role']]),'permission');
+    $grants = rows('SELECT role,permission FROM role_permissions WHERE company_id=?',[$company]);
+    $permissionsOf = fn(string $role) => array_values(array_column(array_filter($grants,fn($g)=>$g['role']===$role),'permission'));
+    $siteAccess = [];
+    foreach ($sites as $row) {
+        $role = $user['role'] === 'admin' ? 'admin' : ($row['site_role'] ?: $user['role']);
+        $siteAccess[(string)$row['id']] = ['role'=>$role,'permissions'=>$permissionsOf($role)];
+    }
+    $sites = array_map(fn($row)=>array_diff_key($row,['site_role'=>1]),$sites);
+    $permissions = $permissionsOf($user['role']);
     if ($route === 'auth/me' && $method === 'GET') {
         $user['is_super_admin'] = isSuperAdmin($user);
         $preferences = userPreferences((int)$user['id']);
@@ -115,15 +137,17 @@ try {
             $showPeriod = $user['role']==='admin'||in_array('accounting',$permissions,true);
             $periodColumn = $showPeriod ? "(SELECT title FROM gl_periods
                 WHERE site_id=s.id AND starts_on<=CURDATE() AND ends_on>=CURDATE() AND closed_at IS NULL LIMIT 1)" : 'NULL';
-            $details = array_column(rows("SELECT s.id,s.receipt_phone,$periodColumn AS fiscal_period
+            $details = array_column(rows("SELECT s.id,s.receipt_phone,s.pos_lock_minutes,$periodColumn AS fiscal_period
                 FROM sites s WHERE s.id IN ($placeholders)",$ids),null,'id');
             $sites = array_map(fn($site) => $site + ($details[$site['id']]??[]),$sites);
         }
-        response(['data'=>compact('user','sites','permissions','csrf','preferences')]);
+        $site_access = $siteAccess;
+        response(['data'=>compact('user','sites','permissions','site_access','csrf','preferences','locked')]);
     }
     $siteId = filter_var($_SERVER['HTTP_X_SITE_ID'] ?? ($sites[0]['id'] ?? 0),FILTER_VALIDATE_INT);
     if (!in_array((int)$siteId,array_map('intval',array_column($sites,'id')),true)) fail('Établissement inaccessible.',403);
-    $GLOBALS['context'] = ['site'=>(int)$siteId,'user'=>(int)$user['id'],'role'=>$user['role'],'permissions'=>$permissions];
+    $access = $siteAccess[(string)(int)$siteId];
+    $GLOBALS['context'] = ['site'=>(int)$siteId,'user'=>(int)$user['id'],'role'=>$access['role'],'permissions'=>$access['permissions'],'company'=>$company];
 
     $screens = ['dashboard'=>null,'catalog'=>'catalog','stock'=>'stock','purchase'=>'purchase','pos'=>'pos',
         'bar'=>'bar','kitchen'=>'kitchen','cash'=>'cash','office'=>'master','admin'=>'admin'];
@@ -148,7 +172,9 @@ try {
             'clients' => customerDirectory(),
             'locations' => siteDirectory(),
             'invoices' => (function () { need('cash'); return ['invoices'=>screen('cash')['invoices']]; })(),
-            'users','roles','audit' => (function () { need('admin'); return screen('admin'); })(),
+            'users','roles' => (function () { need('admin'); return screen('admin'); })(),
+            'audit' => auditView(),
+            'company' => companyView(),
             'exports' => (function () { need('catalog'); return ['products'=>screen('catalog')['products']]; })(),
             'accounting' => ledgerView(),
             'assets' => assetView(),

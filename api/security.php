@@ -90,11 +90,11 @@ function securitySettings(string $method, array $data, array $profile): array
 {
     $uid = (int)$profile['id'];
     if ($method === 'GET') {
-        $account = one('SELECT display_name,totp_secret IS NOT NULL AS mfa FROM users WHERE id=?',[$uid]);
+        $account = one('SELECT display_name,totp_secret IS NOT NULL AS mfa,pin_hash IS NOT NULL AS pin FROM users WHERE id=?',[$uid]);
         $sessions = rows('SELECT id,created_at,last_seen,ip FROM auth_sessions WHERE user_id=? AND revoked_at IS NULL AND created_at>NOW()-INTERVAL 12 HOUR ORDER BY last_seen DESC LIMIT 50',[$uid]);
         return $account + ['sessions'=>$sessions,'current'=>sessionDigest()];
     }
-    $action = choice($data,'action',['name','preferences','password','enroll','confirm','disable','revoke','revoke_others']);
+    $action = choice($data,'action',['name','preferences','password','enroll','confirm','disable','revoke','revoke_others','pin','clear_pin']);
     return transaction(function () use ($action,$data,$profile,$uid) {
         $account = one('SELECT * FROM users WHERE id=? FOR UPDATE',[$uid]);
         if ($action === 'name') {
@@ -104,7 +104,7 @@ function securitySettings(string $method, array $data, array $profile): array
             $siteId = empty($data['preferred_site_id']) ? null : id($data,'preferred_site_id');
             if ($siteId !== null) {
                 $assigned = $account['role'] === 'admin'
-                    ? q('SELECT id FROM sites WHERE id=?',[$siteId])->fetchColumn()
+                    ? q('SELECT id FROM sites WHERE id=? AND company_id=?',[$siteId,$account['company_id']])->fetchColumn()
                     : q('SELECT site_id FROM user_sites WHERE site_id=? AND user_id=?',[$siteId,$uid])->fetchColumn();
                 if (!$assigned) fail('Établissement inaccessible.',403);
             }
@@ -146,7 +146,12 @@ function securitySettings(string $method, array $data, array $profile): array
                 }
                 return ['saved'=>true,'recovery_codes'=>$codes];
             }
+            if ($action === 'pin') {
+                q('UPDATE users SET pin_hash=?,pin_failures=0 WHERE id=?',[password_hash(validPin(field($data,'pin',6)),PASSWORD_DEFAULT),$uid]);
+            }
+            if ($action === 'clear_pin') q('UPDATE users SET pin_hash=NULL,pin_failures=0 WHERE id=?',[$uid]);
             if ($action === 'disable') {
+                if ($account['role'] === 'admin' && companyRequiresMfa((int)$account['company_id'])) fail('La double authentification est obligatoire pour les administrateurs de cette entreprise.',409);
                 if (!$account['totp_secret'] || otpStep(decodeMfa($account['totp_secret']),field($data,'otp',6),(int)$account['totp_step']) === null) fail('Code invalide.',403);
                 q('UPDATE users SET totp_secret=NULL,totp_step=-1 WHERE id=?',[$uid]);
                 q('DELETE FROM auth_recovery_codes WHERE user_id=?',[$uid]);
@@ -155,4 +160,55 @@ function securitySettings(string $method, array $data, array $profile): array
         }
         return ['saved'=>true];
     });
+}
+
+function validPin(string $pin): string
+{
+    if (!preg_match('/^\d{4,6}$/D',$pin)) fail('Le code PIN doit contenir 4 à 6 chiffres.');
+    $digits = array_map('intval',str_split($pin));
+    $steps = array_unique(array_map(fn($i)=>$digits[$i+1]-$digits[$i],range(0,count($digits)-2)));
+    if (count($steps) === 1 && in_array($steps[0],[-1,0,1],true)) fail('Choisissez un code PIN moins prévisible (pas de suite ni de chiffre répété).');
+    return $pin;
+}
+
+function companyRequiresMfa(int $company): bool
+{
+    return (bool)q('SELECT mfa_required_admin FROM companies WHERE id=?',[$company])->fetchColumn();
+}
+
+/** Verrouillage de poste : déverrouillage par PIN du compte connecté, 5 essais avant déconnexion. */
+function unlockWithPin(array $user, array $data, array $sites): array
+{
+    $pin = field($data,'pin',6);
+    $result = transaction(function () use ($user,$pin) {
+        $account = one('SELECT pin_hash,pin_failures FROM users WHERE id=? FOR UPDATE',[$user['id']]);
+        if (!$account['pin_hash']) fail('Aucun code PIN n’est défini pour ce compte. Reconnectez-vous avec votre mot de passe.',409);
+        if (preg_match('/^\d{4,6}$/D',$pin) && password_verify($pin,$account['pin_hash'])) {
+            q('UPDATE users SET pin_failures=0 WHERE id=?',[$user['id']]);
+            return 'ok';
+        }
+        $failures = (int)$account['pin_failures']+1;
+        if ($failures >= 5) {
+            q('UPDATE users SET pin_failures=0 WHERE id=?',[$user['id']]);
+            revokeSessions((int)$user['id']);
+            return 'lockout';
+        }
+        q('UPDATE users SET pin_failures=? WHERE id=?',[$failures,$user['id']]);
+        return 5-$failures;
+    });
+    if ($result === 'ok') {
+        unset($_SESSION['locked']);
+        $_SESSION['seen'] = time();
+        return ['unlocked'=>true];
+    }
+    if ($result === 'lockout') {
+        if ($sites) {
+            $GLOBALS['context'] = ['site'=>(int)$sites[0]['id'],'user'=>(int)$user['id'],'role'=>$user['role'],'permissions'=>[],'company'=>(int)$user['company_id']];
+            audit('auth.pin_lockout',(string)$user['id']);
+        }
+        $_SESSION = [];
+        session_destroy();
+        fail('Trop d’essais. La session est fermée, reconnectez-vous avec votre mot de passe.',401);
+    }
+    fail("Code PIN incorrect. Essais restants : $result.",403);
 }
