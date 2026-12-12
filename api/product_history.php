@@ -15,7 +15,7 @@ function productHistory(): array
 {
     $access = productHistoryPermissions();
     $warehouses = rows('SELECT id,name,kind FROM warehouses WHERE site_id=? ORDER BY name',[site()]);
-    $products = rows('SELECT id,name,sku,base_unit,active FROM products ORDER BY active DESC,name,id');
+    $products = rows('SELECT id,name,sku,base_unit,active FROM products WHERE company_id=? ORDER BY active DESC,name,id',[company()]);
     $from = dateField($_GET,'from',true) ?? date('Y-m-01');
     $to = dateField($_GET,'to',true) ?? date('Y-m-d');
     if ($from>$to || $to>date('Y-m-d') || (new DateTimeImmutable($from))->diff(new DateTimeImmutable($to))->days>366) {
@@ -23,7 +23,7 @@ function productHistory(): array
     }
     $response = compact('access','products','warehouses','from','to');
     if (!isset($_GET['product_id'])) return $response;
-    $product = one('SELECT id,name,sku,base_unit,active FROM products WHERE id=?',[id($_GET,'product_id')]);
+    $product = one('SELECT id,name,sku,base_unit,active FROM products WHERE id=? AND company_id=?',[id($_GET,'product_id'),company()]);
     $warehouse = empty($_GET['warehouse_id']) ? 0 : (int)scoped('warehouses',id($_GET,'warehouse_id'))['id'];
     $nextDay = (new DateTimeImmutable($to))->modify('+1 day')->format('Y-m-d');
     $movementPage = isset($_GET['movement_page']) ? id($_GET,'movement_page') : 1;

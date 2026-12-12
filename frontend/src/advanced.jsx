@@ -39,6 +39,12 @@ export function Security({data,request,mutate,onProfile,section}) {
           <Form fields={[password]} button="Générer la clé TOTP" submit={apply('enroll')}/>}
     </Panel>
     </>}
+    {section!=='sessions'&&<Panel title="Code PIN du poste" wide action={<span className="rb-badge" data-tone={Number(data.pin)?'success':'neutral'}>{Number(data.pin)?'PIN défini':'Aucun PIN'}</span>}>
+      <p>Le code PIN déverrouille votre poste après une pause, sans retaper le mot de passe. Après 5 erreurs, la session est fermée.</p>
+      <Form key={'pin'+data.pin} fields={[password,text('pin','Nouveau code PIN (4 à 6 chiffres)',{type:'password',inputMode:'numeric',pattern:'[0-9]{4,6}',autoComplete:'off'})]}
+        button={Number(data.pin)?'Changer le code PIN':'Définir le code PIN'} submit={async d=>{await apply('pin')(d);await onProfile?.()}}/>
+      {!!Number(data.pin)&&<Form key="clear-pin" fields={[password]} button="Supprimer le code PIN" submit={async d=>{await apply('clear_pin')(d);await onProfile?.()}}/>}
+    </Panel>}
     {section!=='security'&&<Panel title="Sessions actives" wide action={<Button onClick={()=>apply('revoke_others')({})}>Révoquer les autres sessions</Button>}>
       <DataTable data={data.sessions} columns={['created_at','last_seen','ip']}
         actions={s=>s.id===data.current?'Cette session':<Button onClick={()=>apply('revoke')({id:s.id})}>Révoquer</Button>}/>

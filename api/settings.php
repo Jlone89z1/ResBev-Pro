@@ -8,6 +8,7 @@ function settingsView(): array
         'profile'=>scopedSite(),
         'warehouses'=>rows('SELECT id,name,kind FROM warehouses WHERE site_id=? ORDER BY name',[site()]),
         'rate'=>cdfRate(),
+        'lock_choices'=>[0,2,5,10,15,30],
         'sales_currency'=>'CDF',
         'ledger_currency'=>'USD',
     ];
@@ -16,7 +17,8 @@ function settingsView(): array
 function settingsSave(array $data): array
 {
     need('settings');
-    $site = one('SELECT settings_revision FROM sites WHERE id=? FOR UPDATE',[site()]);
+    $site = one('SELECT settings_revision,pos_lock_minutes FROM sites WHERE id=? FOR UPDATE',[site()]);
+    $current = $site;
     if ((string)$site['settings_revision'] !== (string)($data['settings_revision'] ?? '')) {
         fail('Les paramètres ont changé. Rouvrez cette page pour charger la dernière version.',409);
     }
@@ -24,11 +26,12 @@ function settingsSave(array $data): array
     $bar = empty($data['default_bar_id']) ? null : scoped('warehouses',id($data,'default_bar_id'));
     if (($service && $service['kind']==='bar') || ($bar && $bar['kind']!=='bar')) fail('Vérifiez le type des emplacements sélectionnés.');
     q('UPDATE sites SET name=?,receipt_name=?,receipt_address=?,receipt_phone=?,receipt_footer=?,paper_width=?,
-        auto_print=?,public_menu=?,allow_negative=?,default_service_id=?,default_bar_id=?,settings_revision=settings_revision+1 WHERE id=?',[
+        auto_print=?,public_menu=?,allow_negative=?,default_service_id=?,default_bar_id=?,pos_lock_minutes=?,settings_revision=settings_revision+1 WHERE id=?',[
         field($data,'name'),field($data,'receipt_name',150,true),field($data,'receipt_address',190,true),
         field($data,'receipt_phone',60,true),field($data,'receipt_footer',190,true),choice($data,'paper_width',['58','80']),
         (int)choice($data,'auto_print',['0','1']),(int)choice($data,'public_menu',['0','1']),
-        (int)choice($data,'allow_negative',['0','1']),$service['id'] ?? null,$bar['id'] ?? null,site(),
+        (int)choice($data,'allow_negative',['0','1']),$service['id'] ?? null,$bar['id'] ?? null,
+        posLockMinutes($data,(int)$current['pos_lock_minutes']),site(),
     ]);
     audit('settings.save',(string)site(),['revision'=>(int)$site['settings_revision']+1]);
     return ['saved'=>true];
@@ -43,4 +46,12 @@ function receiptProfile(array $site): array
         'footer'=>$site['receipt_footer'],
         'width'=>$site['paper_width'],
     ];
+}
+
+function posLockMinutes(array $data, int $current): int
+{
+    $value = $data['pos_lock_minutes'] ?? $current;
+    if (!is_int($value) && !(is_string($value) && preg_match('/^\d{1,2}$/D',$value))) fail('Champ invalide (pos_lock_minutes).');
+    if (!in_array((int)$value,[0,2,5,10,15,30],true)) fail('Délai de verrouillage invalide.');
+    return (int)$value;
 }

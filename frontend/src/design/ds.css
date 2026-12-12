@@ -132,3 +132,8 @@ kbd { color: var(--rb-ink); }
   .suite-layout .dashboard-stat { padding: 12px; }
   .dashboard-stat strong { font-size: 1.05rem; }
 }
+
+/* Phase 3 lot A : écran de verrouillage du poste */
+.rb-lock-form{display:grid;gap:var(--rb-space-3)}
+.rb-pin{letter-spacing:.5em;font-family:var(--rb-font-mono);font-size:1.4rem;text-align:center}
+.rb-lock-error{color:var(--rb-danger);font-weight:600;margin:0}

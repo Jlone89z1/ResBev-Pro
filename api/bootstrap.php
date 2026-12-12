@@ -110,6 +110,13 @@ function items(array $data, string $key, int $max = 100): array
 function context(): array { return $GLOBALS['context']; }
 function site(): int { return context()['site']; }
 function actor(): int { return context()['user']; }
+function company(): int { return context()['company']; }
+
+/** Article du catalogue de l'entreprise courante (le catalogue est partagé par les établissements d'une même entreprise). */
+function product(int $id, string $condition = '', bool $lock = false): array
+{
+    return one('SELECT * FROM products WHERE id=? AND company_id=?'.($condition ? " AND $condition" : '').($lock ? ' FOR UPDATE' : ''),[$id,company()]);
+}
 
 function need(string $permission): void
 {

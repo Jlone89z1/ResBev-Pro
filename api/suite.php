@@ -78,9 +78,9 @@ function importKinshasaDrinks(): array
     $records = json_decode(file_get_contents(__DIR__.'/../database/boissons-kinshasa.json'),true,32,JSON_THROW_ON_ERROR);
     $added = 0;
     foreach ($records as $record) {
-        $existing = q("SELECT id FROM products WHERE sku=? OR (name=? AND (brand='' OR brand=?))
-            OR (supplier_barcode=? AND supplier_barcode IS NOT NULL) LIMIT 1",[
-            $record['sku'],$record['name'],$record['brand'],$record['supplier_barcode'],
+        $existing = q("SELECT id FROM products WHERE company_id=? AND (sku=? OR (name=? AND (brand='' OR brand=?))
+            OR (supplier_barcode=? AND supplier_barcode IS NOT NULL)) LIMIT 1",[
+            company(),$record['sku'],$record['name'],$record['brand'],$record['supplier_barcode'],
         ])->fetch();
         if ($existing) continue;
         master($record+['table'=>'products','station'=>'bar','min_stock'=>0,'lead_days'=>3,'active'=>'1']);

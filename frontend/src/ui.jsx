@@ -17,6 +17,7 @@ export const labels = {
   incurred_on:'Date',expected:'Attendu',difference:'Écart',opening:'Ouverture',closed_at:'Clôture',session_id:'Session',
   order_id:'Commande',table_name:'Table',product:'Produit',ingredient:'Ingrédient',role:'Rôle',active:'Actif',
   action:'Action',entity:'Objet',payload:'Détails',permission:'Permission',due_on:'Échéance',cancellations:'Annulations',
+  site_role:'Rôle sur ce site',pin:'PIN',pos_lock_minutes:'Verrouillage auto',email:'E-mail',ip:'Adresse IP',
 }
 const statusTones = {
   paid:'success',approved:'success',received:'success',ready:'success',served:'success',confirmed:'success',
@@ -126,14 +127,14 @@ export function OtpInput({id,name='otp',inputRef,required=true}) {
   </div>
 }
 
-export function Field({name,label,type='text',items,optional=false,value,step,min,max,placeholder}) {
+export function Field({name,label,type='text',items,optional=false,value,step,min,max,placeholder,inputMode,pattern,autoComplete}) {
   const fieldId=useId()
   return <label htmlFor={fieldId}><span className="form-label">{label}</span>{items
     ? <select id={fieldId} className="form-control form-control-sm" name={name} defaultValue={value ?? ''} required={!optional}><option value="">{optional?'Aucun':'Sélectionner'}</option>{items.map(([v,l])=><option key={v} value={v}>{l}</option>)}</select>
     : type==='textarea'
       ? <textarea id={fieldId} className="form-control" name={name} defaultValue={value} placeholder={placeholder} rows={2} maxLength={max} required={!optional}/>
       : type==='otp' ? <OtpInput id={fieldId} name={name} required={!optional}/>
-      : <input placeholder={placeholder} id={fieldId} className="form-control form-control-sm" name={name} type={type} defaultValue={value} step={step} min={min} max={max} required={!optional} />}</label>
+      : <input placeholder={placeholder} id={fieldId} className="form-control form-control-sm" name={name} type={type} defaultValue={value} step={step} min={min} max={max} required={!optional} inputMode={inputMode} pattern={pattern} autoComplete={autoComplete}/>}</label>
 }
 
 export function Form({fields,submit,initial={},button='Enregistrer',children,transform,sections,onInput}) {

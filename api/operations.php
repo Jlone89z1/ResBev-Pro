@@ -104,7 +104,7 @@ function depotAction(array $d): array
     $lines = [];
     foreach (items($d,'lines',50) as $line) {
         $product = id($line,'product_id');
-        one("SELECT id FROM products WHERE id=? AND station='bar'",[$product]);
+        product($product,"station='bar'");
         if (isset($lines[$product])) fail('Chaque boisson doit apparaître une seule fois dans le bon.');
         $lines[$product] = round(number($line,'qty',0.001,1000000),3);
     }

@@ -119,19 +119,19 @@ function screen(string $route): array
                 WHERE site_id=? AND kind='message' AND status<>'closed' ORDER BY id DESC LIMIT 5",$site) : null;
             return compact('totals','daily','alerts','expiring','stock','pending','monthly','categories','outages','expenses','recent','notices');
         })(),
-        'catalog' => ['products'=>rows('SELECT * FROM products ORDER BY name'),'offers'=>menu(true),
+        'catalog' => ['products'=>rows('SELECT * FROM products WHERE company_id=? ORDER BY name',[company()]),'offers'=>menu(true),
             'catalog_stock'=>context()['role']==='admin'||in_array('stock',context()['permissions'],true)
                 ? rows('SELECT l.product_id,SUM(l.qty) AS qty FROM stock_levels l JOIN warehouses w ON w.id=l.warehouse_id WHERE w.site_id=? GROUP BY l.product_id',$site)
                 : [],
-            'recipes'=>rows('SELECT r.*,p.name AS product,i.name AS ingredient FROM recipe_items r JOIN products p ON p.id=r.product_id JOIN products i ON i.id=r.ingredient_id ORDER BY p.name,i.name'),
+            'recipes'=>rows('SELECT r.*,p.name AS product,i.name AS ingredient FROM recipe_items r JOIN products p ON p.id=r.product_id JOIN products i ON i.id=r.ingredient_id WHERE p.company_id=? ORDER BY p.name,i.name',[company()]),
             'promotions'=>rows('SELECT m.*,o.label,p.name FROM promotions m JOIN offers o ON o.id=m.offer_id JOIN products p ON p.id=o.product_id WHERE o.site_id=? ORDER BY m.starts_at DESC LIMIT 200',$site)],
-        'stock' => ['warehouses'=>rows('SELECT * FROM warehouses WHERE site_id=? ORDER BY name',$site),'products'=>rows('SELECT id,name,base_unit FROM products WHERE active=1 ORDER BY name'),
+        'stock' => ['warehouses'=>rows('SELECT * FROM warehouses WHERE site_id=? ORDER BY name',$site),'products'=>rows('SELECT id,name,base_unit FROM products WHERE active=1 AND company_id=? ORDER BY name',[company()]),
             'levels'=>rows('SELECT w.name AS warehouse,p.name,p.base_unit,s.qty,s.unit_cost FROM stock_levels s JOIN warehouses w ON w.id=s.warehouse_id JOIN products p ON p.id=s.product_id WHERE w.site_id=? ORDER BY w.name,p.name',$site),
             'movements'=>rows('SELECT m.*,p.name,w.name AS warehouse FROM stock_movements m JOIN warehouses w ON w.id=m.warehouse_id JOIN products p ON p.id=m.product_id WHERE w.site_id=? ORDER BY m.id DESC LIMIT 200',$site),
             'counts'=>rows('SELECT i.id,i.counted,i.status,p.name,w.name AS warehouse FROM inventories i JOIN warehouses w ON w.id=i.warehouse_id JOIN products p ON p.id=i.product_id WHERE w.site_id=? ORDER BY i.id DESC LIMIT 100',$site),
             'batches'=>rows('SELECT b.*,p.name,w.name AS warehouse FROM batches b JOIN warehouses w ON w.id=b.warehouse_id JOIN products p ON p.id=b.product_id WHERE w.site_id=? AND b.qty>0 ORDER BY b.expires_on IS NULL,b.expires_on LIMIT 300',$site)],
         'purchase' => ['receipts'=>purchaseReceiptRows(),'suppliers'=>rows('SELECT * FROM suppliers WHERE site_id=? ORDER BY name',$site),
-            'warehouses'=>rows('SELECT * FROM warehouses WHERE site_id=? ORDER BY name',$site),'products'=>rows('SELECT id,name,base_unit FROM products WHERE active=1 ORDER BY name'),
+            'warehouses'=>rows('SELECT * FROM warehouses WHERE site_id=? ORDER BY name',$site),'products'=>rows('SELECT id,name,base_unit FROM products WHERE active=1 AND company_id=? ORDER BY name',[company()]),
             'orders'=>rows('SELECT b.*,s.name AS supplier,w.name AS warehouse FROM purchase_orders b JOIN suppliers s ON s.id=b.supplier_id JOIN warehouses w ON w.id=b.warehouse_id WHERE w.site_id=? ORDER BY b.id DESC LIMIT 150',$site),
             'lines'=>rows("SELECT l.*,p.name FROM purchase_lines l JOIN purchase_orders b ON b.id=l.purchase_id JOIN warehouses w ON w.id=b.warehouse_id JOIN products p ON p.id=l.product_id WHERE w.site_id=? AND b.status IN ('approved','partial') AND l.received<l.qty ORDER BY l.id LIMIT 300",$site)],
         'pos' => ['site_name'=>scopedSite()['name'],'operator'=>one('SELECT email FROM users WHERE id=?',[actor()])['email'],'cdf_rate'=>cdfRate(),'checkout_ready'=>(bool)q('SELECT id FROM cash_sessions WHERE site_id=? AND user_id=? AND closed_at IS NULL',[site(),actor()])->fetch(),
@@ -140,11 +140,11 @@ function screen(string $route): array
             LEFT JOIN batches b ON b.warehouse_id=l.warehouse_id AND b.product_id=l.product_id AND b.qty>0
             AND (b.expires_on IS NULL OR b.expires_on>=CURDATE())
             WHERE w.site_id=? GROUP BY l.warehouse_id,l.product_id,l.qty",$site),
-            'recipe_products'=>array_column(rows('SELECT DISTINCT product_id FROM recipe_items'),'product_id'),'defaults'=>one('SELECT default_service_id,default_bar_id FROM sites WHERE id=?',$site),'offers'=>menu(),
+            'recipe_products'=>array_column(rows('SELECT DISTINCT r.product_id FROM recipe_items r JOIN products p ON p.id=r.product_id WHERE p.company_id=?',[company()]),'product_id'),'defaults'=>one('SELECT default_service_id,default_bar_id FROM sites WHERE id=?',$site),'offers'=>menu(),
             'unconfigured_products'=>rows('SELECT p.id,p.name,p.sku,p.category,p.supplier_barcode
-                FROM products p WHERE p.active=1 AND NOT EXISTS (
+                FROM products p WHERE p.active=1 AND p.company_id=? AND NOT EXISTS (
                     SELECT 1 FROM offers o WHERE o.product_id=p.id AND o.site_id=? AND o.active=1
-                ) ORDER BY p.category,p.name,p.id',$site),
+                ) ORDER BY p.category,p.name,p.id',[company(),site()]),
             'warehouses'=>rows("SELECT id,name,kind FROM warehouses WHERE site_id=? ORDER BY id",$site),
             'tables'=>rows("SELECT t.*,CASE WHEN EXISTS(SELECT 1 FROM orders o WHERE o.table_id=t.id AND o.status='open') THEN 'occupée'
               WHEN EXISTS(SELECT 1 FROM reservations r WHERE r.table_id=t.id AND r.status='confirmed' AND NOW() BETWEEN r.starts_at AND r.ends_at) THEN 'réservée'
@@ -172,10 +172,10 @@ function screen(string $route): array
             'employees'=>rows('SELECT * FROM employees WHERE site_id=? ORDER BY name',$site),
             'shifts'=>rows('SELECT s.*,e.name FROM shifts s JOIN employees e ON e.id=s.employee_id WHERE e.site_id=? ORDER BY s.starts_at DESC LIMIT 200',$site),
             'operations'=>rows('SELECT * FROM operations WHERE site_id=? ORDER BY id DESC LIMIT 300',$site)],
-        'admin' => ['roleDirectory'=>rows('SELECT * FROM role_directory ORDER BY label'),
-            'directory'=>rows("SELECT id,email,display_name,role,active,totp_secret IS NOT NULL AS mfa FROM users WHERE role<>'admin' ORDER BY email"),'users'=>rows('SELECT u.id,u.email,u.role,u.active FROM users u JOIN user_sites s ON s.user_id=u.id WHERE s.site_id=? ORDER BY u.email',$site),
+        'admin' => ['roleDirectory'=>rows('SELECT code,label,builtin FROM role_directory WHERE company_id=? ORDER BY label',[company()]),
+            'directory'=>rows("SELECT id,email,display_name,role,active,totp_secret IS NOT NULL AS mfa,pin_hash IS NOT NULL AS pin FROM users WHERE role<>'admin' AND company_id=? ORDER BY email",[company()]),'users'=>rows('SELECT u.id,u.email,u.role,s.role AS site_role,u.active FROM users u JOIN user_sites s ON s.user_id=u.id WHERE s.site_id=? AND u.company_id=? ORDER BY u.email',[site(),company()]),
             'audit'=>rows('SELECT a.*,u.email FROM audit_logs a JOIN users u ON u.id=a.user_id WHERE a.site_id=? ORDER BY a.id DESC LIMIT 250',$site),
-            'roles'=>rows('SELECT * FROM role_permissions ORDER BY role,permission'),
+            'roles'=>rows('SELECT role,permission FROM role_permissions WHERE company_id=? ORDER BY role,permission',[company()]),
             'site'=>scopedSite()],
         default => fail('Route inconnue.',404),
     };
@@ -196,4 +196,31 @@ function invoiceView(): array
     $invoice['receipt_profile'] = $invoice['receipt_profile'] !== null ? json_decode($invoice['receipt_profile'],true,16,JSON_THROW_ON_ERROR) : null;
     return ['invoice'=>$invoice,'lines'=>$lines,
         'payments'=>rows('SELECT method,currency,amount,rate,base_amount,reference FROM payments WHERE order_id=? ORDER BY id',[$invoice['order_id']])];
+}
+
+/** Journal d'audit filtré côté serveur, paginé, limité à l'établissement actif. */
+function auditView(): array
+{
+    need('admin');
+    $where = ['a.site_id=?'];
+    $params = [site()];
+    $action = field($_GET,'action',80,true);
+    if ($action !== '') { $where[] = 'a.action=?'; $params[] = $action; }
+    if (!empty($_GET['user_id'])) { $where[] = 'a.user_id=?'; $params[] = id($_GET,'user_id'); }
+    $from = dateField($_GET,'from',true);
+    $to = dateField($_GET,'to',true);
+    if ($from) { $where[] = 'a.created_at>=?'; $params[] = $from; }
+    if ($to) { $where[] = 'a.created_at<?'; $params[] = (new DateTimeImmutable($to))->modify('+1 day')->format('Y-m-d'); }
+    $text = field($_GET,'q',80,true);
+    if ($text !== '') { $where[] = '(a.entity LIKE ? OR a.payload LIKE ?)'; $like = '%'.addcslashes($text,'%_\\').'%'; array_push($params,$like,$like); }
+    $size = directoryPageSize(50);
+    $page = isset($_GET['page']) ? id($_GET,'page') : 1;
+    $condition = implode(' AND ',$where);
+    $total = (int)q("SELECT COUNT(*) FROM audit_logs a WHERE $condition",$params)->fetchColumn();
+    $offset = ($page-1)*$size;
+    $audit = rows("SELECT a.id,a.created_at,a.action,a.entity,a.payload,a.ip,u.email FROM audit_logs a JOIN users u ON u.id=a.user_id
+        WHERE $condition ORDER BY a.id DESC LIMIT $size OFFSET $offset",$params);
+    return ['audit'=>$audit,'total'=>$total,'page'=>$page,'size'=>$size,
+        'actions'=>array_column(rows('SELECT DISTINCT action FROM audit_logs WHERE site_id=? ORDER BY action',[site()]),'action'),
+        'users'=>rows('SELECT DISTINCT u.id,u.email FROM audit_logs a JOIN users u ON u.id=a.user_id WHERE a.site_id=? ORDER BY u.email',[site()])];
 }

@@ -7,13 +7,14 @@ $site = filter_var($argv[1] ?? null,FILTER_VALIDATE_INT);
 if (!$site || ($argv[2] ?? '') !== '--demo') exit("Usage : php bin/demo.php SITE_ID --demo (base de démonstration uniquement)\n");
 transaction(function () use ($site) {
     $warehouse = (int)one('SELECT id FROM warehouses WHERE site_id=? ORDER BY id LIMIT 1',[$site])['id'];
+    $company = (int)one('SELECT company_id FROM sites WHERE id=?',[$site])['company_id'];
     foreach ([
         ['DEMO-EAU','Eau minérale','Boissons','cl','bar',500,'Bouteille 50 cl',50,1.50,0.012,1750],
         ['DEMO-JUS','Jus de mangue','Boissons','cl','bar',400,'Verre 25 cl',25,3.00,0.04,1200],
         ['DEMO-PLAT','Poulet braisé','Cuisine','repas','kitchen',5,'Portion',1,9.50,4.10,35],
         ['DEMO-BIERE','Bière blonde','Boissons','bouteille','bar',10,'Bouteille',1,3.50,1.10,9],
     ] as [$sku,$name,$category,$unit,$station,$min,$label,$factor,$price,$cost,$quantity]) {
-        $product = insert('INSERT INTO products(sku,name,category,base_unit,station,min_stock) VALUES(?,?,?,?,?,?)',[$sku,$name,$category,$unit,$station,$min]);
+        $product = insert('INSERT INTO products(company_id,sku,name,category,base_unit,station,min_stock) VALUES(?,?,?,?,?,?,?)',[$company,$sku,$name,$category,$unit,$station,$min]);
         q('INSERT INTO offers(site_id,product_id,label,factor,price) VALUES(?,?,?,?,?)',[$site,$product,$label,$factor,$price]);
         stockChange($warehouse,$product,$quantity,'receipt','DEMO-'.$sku,$cost,'LOT-'.$sku,(new DateTimeImmutable('+18 days'))->format('Y-m-d'));
     }
