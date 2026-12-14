@@ -26,6 +26,28 @@ const shortcutOptions=[
   ['purchase','Achats','truck-ramp-box'],['reports','Rapports','chart-column'],
 ]
 
+function Pilotage({data,can}) {
+  const p=data.pilotage
+  if(!p||(!p.sales&&p.inventories_pending==null))return null
+  const items=[
+    p.sales&&['Ventes de la journée',cdf(p.sales.total_cdf),p.sales.tickets+' ticket(s) · journée du '+p.business_day,'cash'],
+    p.refunds&&['Remboursements',p.refunds.count,p.refunds.count?cdf(p.refunds.total_cdf)+' rendus':'Aucun aujourd’hui','cash',p.refunds.count>0],
+    p.open_sessions!=null&&['Caisses ouvertes',p.open_sessions,'Sessions non clôturées','cash',false],
+    p.inventories_pending!=null&&['Inventaires à approuver',p.inventories_pending,'Approbation par un second utilisateur','reconcile',p.inventories_pending>0],
+    p.inventories_pending!=null&&['Transferts en transit',p.transfers_in_transit,'Expédiés, non réceptionnés','depot',p.transfers_in_transit>0],
+    p.numbering&&['Numérotation',p.numbering.ok?'Continue':p.numbering.missing+' manquant(s)','Factures, avoirs et rapports Z','',!p.numbering.ok],
+  ].filter(Boolean)
+  return <Card title={'Pilotage · journée du '+p.business_day}>
+    <ul className="pilotage">{items.map(([label,value,caption,page,alert])=><li key={label} className={alert?'alert':''}>
+      <span>{label}</span><strong>{page&&can(page)?<a href={'#'+page}>{value}</a>:value}</strong><small>{caption}</small></li>)}</ul>
+    {p.numbering_series&&<><p><strong>Contrôle de numérotation</strong> : une série présente un trou ou un compteur incohérent. Vérifiez le journal d’audit et la dernière restauration.</p>
+      <DataTable data={p.numbering_series.map(r=>({document:r.document,count:r.count,first:r.first,last:r.last,missing:r.missing,gaps:r.gaps.map(g=>g.gap_from===g.gap_to?g.gap_from:g.gap_from+'–'+g.gap_to).join(', ')||'—',sequence_counter:r.counter_ok?'Cohérent':'Incohérent (prochain '+r.next+')'}))}
+        columns={['document','count','first','last','missing','gaps','sequence_counter']}/></>}
+    {p.cash_gaps?.length>0&&<><p><strong>Écarts de caisse · 7 jours</strong></p>
+      <DataTable data={p.cash_gaps.map(g=>({...g,z:'Z-'+g.z_number}))} columns={['z','business_day','email','method','currency','difference','closing_note']}/></>}
+  </Card>
+}
+
 export function Dashboard({data,can}) {
   const shortcuts=shortcutOptions.filter(([page])=>can(page))
   const more=(permission,page=permission)=>can(permission)?<a href={'#'+page}>Voir tout</a>:null
@@ -52,6 +74,7 @@ export function Dashboard({data,can}) {
         </Card>
       </div>
     </>}
+    {metrics&&<Pilotage data={data} can={can}/>}
     <QuickActions items={shortcuts}/>
     {metrics&&<>
       <div className="dashboard-tables">

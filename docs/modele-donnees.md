@@ -111,7 +111,7 @@ erDiagram
 - **credit_notes** (<u>id</u>, #order_id, #site_id, number, reason, #actor_id, #approver_id, restocked, issued_at)
 - **credit_receipts** (<u>id</u>, #customer_id, #session_id, method, currency, amount, rate, base_amount, reference, created_at)
 - **invoice_sequences** (<u>site_id</u>, next_number)
-- **invoices** (<u>id</u>, #order_id, #site_id, number, issued_at, receipt_profile)
+- **invoices** (<u>id</u>, #order_id, #site_id, number, issued_at, receipt_profile, verification_code, bill_to_name, bill_to_nif, bill_to_address, billed_by, billed_at)
 
 ### Comptabilité
 
@@ -846,6 +846,12 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `number` | `bigint(20) unsigned` | non |  |  |  |
 | `issued_at` | `datetime` | non | `current_timestamp()` |  |  |
 | `receipt_profile` | `longtext` | oui | `NULL` |  |  |
+| `verification_code` | `char(20)` | non |  | Unique |  |
+| `bill_to_name` | `varchar(190)` | oui | `NULL` |  |  |
+| `bill_to_nif` | `varchar(60)` | oui | `NULL` |  |  |
+| `bill_to_address` | `varchar(190)` | oui | `NULL` |  |  |
+| `billed_by` | `int(10) unsigned` | oui | `NULL` |  |  |
+| `billed_at` | `datetime` | oui | `NULL` |  |  |
 
 ### Comptabilité
 

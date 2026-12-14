@@ -240,8 +240,8 @@ function pay(array $d, bool $checkoutUsd = false): array
     q('INSERT INTO invoice_sequences VALUES(?,1) ON DUPLICATE KEY UPDATE next_number=next_number',[site()]);
     $seq = one('SELECT next_number FROM invoice_sequences WHERE site_id=? FOR UPDATE',[site()])['next_number'];
     q('UPDATE invoice_sequences SET next_number=next_number+1 WHERE site_id=?',[site()]);
-    q('INSERT INTO invoices(order_id,site_id,number,receipt_profile) VALUES(?,?,?,?)',[
-        $order['id'],site(),$seq,json_encode(receiptProfile(scopedSite()),JSON_THROW_ON_ERROR),
+    q('INSERT INTO invoices(order_id,site_id,number,receipt_profile,verification_code) VALUES(?,?,?,?,?)',[
+        $order['id'],site(),$seq,json_encode(receiptProfile(scopedSite()),JSON_THROW_ON_ERROR),verificationCode(),
     ]);
     ledgerSale((int)$order['id']);
     q("UPDATE orders SET status='paid' WHERE id=?",[$order['id']]);

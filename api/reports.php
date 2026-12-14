@@ -85,9 +85,9 @@ function screen(string $route): array
                 COALESCE(SUM(CASE WHEN i.issued_at>=CURDATE() THEN o.total_cdf ELSE 0 END),0) AS today_cdf,
                 COALESCE(SUM(CASE WHEN i.issued_at>=CURDATE()-INTERVAL 6 DAY THEN o.total_cdf ELSE 0 END),0) AS week_cdf,
                 COALESCE(SUM(CASE WHEN i.issued_at>=DATE_FORMAT(CURDATE(),'%Y-%m-01') THEN o.total_cdf ELSE 0 END),0) AS month_cdf
-                FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.site_id=? AND i.issued_at>=LEAST(CURDATE()-INTERVAL 6 DAY,DATE_FORMAT(CURDATE(),'%Y-%m-01'))",$site);
+                FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.site_id=? AND o.status<>'refunded' AND i.issued_at>=LEAST(CURDATE()-INTERVAL 6 DAY,DATE_FORMAT(CURDATE(),'%Y-%m-01'))",$site);
             $daily = rows('SELECT DATE(i.issued_at) AS day,SUM(o.total) AS total,COALESCE(SUM(o.total_cdf),0) AS total_cdf FROM invoices i JOIN orders o ON o.id=i.order_id
-                WHERE i.site_id=? AND i.issued_at>=CURDATE()-INTERVAL 6 DAY GROUP BY DATE(i.issued_at) ORDER BY day',$site);
+                WHERE i.site_id=? AND o.status<>\'refunded\' AND i.issued_at>=CURDATE()-INTERVAL 6 DAY GROUP BY DATE(i.issued_at) ORDER BY day',$site);
             $alerts = rows('SELECT w.name AS warehouse,p.name,s.qty,p.min_stock FROM stock_levels s JOIN warehouses w ON w.id=s.warehouse_id
                 JOIN products p ON p.id=s.product_id WHERE w.site_id=? AND s.qty<=p.min_stock AND p.active=1 ORDER BY s.qty LIMIT 50',$site);
             $expiring = rows('SELECT w.name AS warehouse,p.name,b.lot,b.qty,b.expires_on FROM batches b JOIN warehouses w ON w.id=b.warehouse_id
@@ -99,10 +99,10 @@ function screen(string $route): array
             $pending = one("SELECT COUNT(*) AS count FROM orders WHERE site_id=? AND status='open'",$site)['count'];
             $monthly = rows("SELECT DATE_FORMAT(i.issued_at,'%Y-%m') AS month,SUM(o.total_cdf) AS total_cdf
                 FROM invoices i JOIN orders o ON o.id=i.order_id
-                WHERE i.site_id=? AND i.issued_at>=DATE_FORMAT(CURDATE()-INTERVAL 5 MONTH,'%Y-%m-01')
+                WHERE i.site_id=? AND o.status<>'refunded' AND i.issued_at>=DATE_FORMAT(CURDATE()-INTERVAL 5 MONTH,'%Y-%m-01')
                 AND o.total_cdf IS NOT NULL GROUP BY month ORDER BY month",$site);
             $categories = rows("SELECT COALESCE(NULLIF(p.category,''),'Sans catégorie') AS category,
-                SUM(l.quantity) AS qty FROM invoices i JOIN order_lines l ON l.order_id=i.order_id
+                SUM(l.quantity) AS qty FROM invoices i JOIN orders o ON o.id=i.order_id AND o.status<>'refunded' JOIN order_lines l ON l.order_id=i.order_id
                 JOIN offers f ON f.id=l.offer_id JOIN products p ON p.id=f.product_id
                 WHERE i.site_id=? AND i.issued_at>=DATE_FORMAT(CURDATE(),'%Y-%m-01')
                 GROUP BY category ORDER BY qty DESC,category LIMIT 8",$site);
@@ -117,7 +117,8 @@ function screen(string $route): array
                 AND p.method<>'credit' ORDER BY p.id DESC LIMIT 10",$site) : null;
             $notices = $can('master') ? rows("SELECT id,label,detail,created_at FROM operations
                 WHERE site_id=? AND kind='message' AND status<>'closed' ORDER BY id DESC LIMIT 5",$site) : null;
-            return compact('totals','daily','alerts','expiring','stock','pending','monthly','categories','outages','expenses','recent','notices');
+            $pilotage = pilotage();
+            return compact('totals','daily','alerts','expiring','stock','pending','monthly','categories','outages','expenses','recent','notices','pilotage');
         })(),
         'catalog' => ['products'=>rows('SELECT * FROM products WHERE company_id=? ORDER BY name',[company()]),'offers'=>menu(true),
             'units'=>companyUnits(),'packagings'=>companyPackagings(),
@@ -187,7 +188,7 @@ function scopedSite(): array { return one('SELECT * FROM sites WHERE id=?',[site
 function invoiceView(): array
 {
     need('cash');
-    $invoice = one('SELECT i.*,o.total,o.total_cdf,o.cdf_rate,o.channel,o.waiter_name,s.name AS establishment,u.email AS operator FROM invoices i JOIN orders o ON o.id=i.order_id JOIN users u ON u.id=o.user_id JOIN sites s ON s.id=i.site_id WHERE i.site_id=? AND i.order_id=?',[site(),id($_GET,'id')]);
+    $invoice = one('SELECT i.*,o.total,o.total_cdf,o.cdf_rate,o.channel,o.waiter_name,o.status AS order_status,s.name AS establishment,u.email AS operator FROM invoices i JOIN orders o ON o.id=i.order_id JOIN users u ON u.id=o.user_id JOIN sites s ON s.id=i.site_id WHERE i.site_id=? AND i.order_id=?',[site(),id($_GET,'id')]);
     $lines = rows('SELECT description,quantity,unit_price,unit_price_cdf,tax_pct FROM order_lines WHERE order_id=? ORDER BY id',[$invoice['order_id']]);
     foreach ($lines as &$line) {
         $price = $line['unit_price_cdf'] ?? $line['unit_price'];
@@ -195,7 +196,8 @@ function invoiceView(): array
     }
     unset($line);
     $invoice['receipt_profile'] = $invoice['receipt_profile'] !== null ? json_decode($invoice['receipt_profile'],true,16,JSON_THROW_ON_ERROR) : null;
-    return ['invoice'=>$invoice,'lines'=>$lines,
+    $invoice['display_number'] = documentNumber('FA',(int)$invoice['site_id'],(int)$invoice['number']);
+    return ['invoice'=>$invoice,'lines'=>$lines]+invoiceDocument($invoice,$lines)+[
         'payments'=>rows('SELECT id,order_id,kind,method,currency,amount,rate,base_amount,reference,created_at FROM payments WHERE order_id=? ORDER BY id',[$invoice['order_id']])];
 }
 

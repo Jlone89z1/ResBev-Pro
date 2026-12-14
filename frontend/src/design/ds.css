@@ -146,3 +146,28 @@ kbd { color: var(--rb-ink); }
 .cash-count{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-bottom:1rem}
 .cash-count fieldset{border:1px solid var(--bs-border-color,#dee2e6);border-radius:.5rem;padding:.75rem}
 .cash-count label{display:grid;grid-template-columns:5.5rem 1fr;align-items:center;gap:.5rem;margin:.25rem 0}
+
+/* Phase 3 lot F : documents (ticket 58/80 mm, facture A4, vérification), pilotage. */
+.doc-stamp{display:inline-block;border:2px solid var(--rb-danger,#b42318);color:var(--rb-danger,#b42318);padding:2px 8px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.ticket-qr{margin:10px auto 0;text-align:center}.ticket-qr img{width:110px;height:110px}.ticket-qr figcaption{font-size:11px;word-break:break-all}
+.ticket-tax{margin:2px 0;text-align:right;font-size:.9em}
+.invoice-a4{max-width:210mm;margin:0 auto;background:white;color:#111}
+.invoice-a4 .a4-head{display:flex;justify-content:space-between;gap:24px;margin:16px 0;align-items:flex-start}
+.invoice-a4 .a4-head p{margin:2px 0}.invoice-a4 .a4-company{font-size:1.25rem}
+.invoice-a4 .a4-title{text-align:right}.invoice-a4 .a4-title h1{margin:0 0 4px;font-size:1.8rem;letter-spacing:.06em;text-transform:uppercase}
+.invoice-a4 .a4-client{border:1px solid #ccd;border-radius:6px;padding:10px 14px;margin:0 0 16px auto;max-width:50%}
+.invoice-a4 .a4-client span{display:block;font-size:.8rem;text-transform:uppercase;color:#556}.invoice-a4 .a4-client p{margin:2px 0}
+.invoice-a4 table{width:100%;border-collapse:collapse}.invoice-a4 th,.invoice-a4 td{border-bottom:1px solid #dde;padding:6px 8px;text-align:left}
+.invoice-a4 .a4-lines td:nth-child(n+2),.invoice-a4 .a4-lines th:nth-child(n+2),.invoice-a4 .a4-tax td:nth-child(n+2),.invoice-a4 .a4-tax th:nth-child(n+2){text-align:right}
+.invoice-a4 .a4-foot{display:grid;grid-template-columns:1.3fr 1fr;gap:24px;margin-top:18px}
+.invoice-a4 .a4-qr{display:flex;align-items:center;gap:14px;margin:20px 0 0}.invoice-a4 .a4-qr img{width:120px;height:120px}
+.invoice-a4 .a4-note{margin-top:12px;font-size:.9em;color:#445}
+.pilotage{list-style:none;padding:0;margin:0 0 12px;display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px}
+.pilotage li{border:1px solid var(--rb-border,#dde3e8);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+.pilotage li span{font-size:.85rem;color:var(--rb-muted,#5b6670)}.pilotage li strong{font-size:1.25rem}.pilotage li small{color:var(--rb-muted,#5b6670)}
+.pilotage li.alert{border-color:var(--rb-warning,#b54708);background:color-mix(in srgb,var(--rb-warning,#b54708) 8%,transparent)}
+.public-verify .verify-result{max-width:520px;margin:16px auto;padding:16px 20px;border-radius:12px;border:2px solid}
+.public-verify .verify-ok{border-color:#067647;background:#ecfdf3}.public-verify .verify-warn{border-color:#b54708;background:#fffaeb}.public-verify .verify-bad{border-color:#b42318;background:#fef3f2}
+.public-verify dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}.public-verify dt{font-weight:600}.public-verify dd{margin:0}
+@page a4doc{size:A4;margin:12mm}
+@media print{.invoice-a4{page:a4doc;max-width:none;font-size:10.5pt}.invoice-a4 .a4-client{max-width:60%}.receipt-wide{width:72mm}}

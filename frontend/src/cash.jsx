@@ -78,7 +78,8 @@ export function Cash({data,mutate,request,can,route}) {
       actions={r=><Button onClick={async()=>{try{setReport(await request('cash/report?id='+r.id))}catch(e){setError(e.message)}}}>{r.closed_at?'Rapport Z':'Rapport X'}</Button>}/></Panel>
     {report&&<CashReport report={report} onClose={()=>setReport(null)}/>}
     {error&&<ErrorToast message={error}/>}
-    {invoice&&<Receipt invoice={invoice} onClose={()=>setInvoice(null)}/>}
+    {invoice&&<Receipt invoice={invoice} onClose={()=>setInvoice(null)}
+      onBill={can('cash')?async d=>{await mutate('invoices/billing',d);setInvoice(await request('invoice?id='+d.order_id))}:null}/>}
   </Grid>
 }
 

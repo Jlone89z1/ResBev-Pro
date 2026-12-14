@@ -17,6 +17,7 @@ require __DIR__.'/maintenance.php';
 require __DIR__.'/catalogue.php';
 require __DIR__.'/logistics.php';
 require __DIR__.'/cash.php';
+require __DIR__.'/documents.php';
 
 date_default_timezone_set('Africa/Kinshasa');
 header('Cache-Control: no-store');
@@ -42,6 +43,7 @@ try {
         catch (JsonException) { fail('JSON invalide.'); }
         if (!is_array($data)) fail('Objet JSON requis.');
     }
+    if ($route === 'public/verify' && $method === 'GET') { session_write_close(); publicVerify(); }
     if ($route === 'public/menu' && $method === 'GET') {
         $place = one('SELECT id,name,public_menu FROM sites WHERE id=?',[id($_GET,'site')]);
         if (!$place['public_menu']) fail('Menu public indisponible.',404);
@@ -187,6 +189,7 @@ try {
             'stock/ledger' => stockLedger(),
             'inventory/report' => campaignReport(),
             'cash/report' => cashReport(),
+            'documents/numbering' => numberingCheck(),
             'settings' => settingsView(),
             'fiscal' => fiscalView(),
             'maintenance' => maintenanceView(),
@@ -236,6 +239,7 @@ try {
             'cash' => cashAction($data),
             'payments' => pay($data),
             'orders/refund' => refundOrder($data),
+            'invoices/billing' => invoiceBilling($data),
             'checkout' => checkout($data),
             'credit/settle' => settleCredit($data),
             'rates' => (function () use ($data) {
