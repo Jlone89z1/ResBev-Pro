@@ -17,7 +17,7 @@
 - `GET catalog/lookup?code=` : recherche par code.
 - `POST catalog/manage` : actions `unit`, `packaging`, `supplier_product`, `supplier_product_delete`.
 - `POST catalog/import` : `rows` et `commit` (`0` pour l'aperçu, `1` pour créer).
-- `POST purchase` : chaque ligne accepte `packaging_id` ; `qty` est alors un nombre de conditionnements et `cost` un coût par conditionnement.
+- `POST purchase` : chaque ligne accepte `packaging_id` avec `packaging_qty` (nombre de conditionnements) ; `cost` est alors un coût par conditionnement.
 
 `docs/openapi.json` et `docs/modele-donnees.md` sont à jour.
 

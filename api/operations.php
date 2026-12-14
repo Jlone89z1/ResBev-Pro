@@ -74,48 +74,24 @@ function assetAction(array $d): array
 function depotView(): array
 {
     need('stock');
-    $warehouses = rows('SELECT id,name,kind FROM warehouses WHERE site_id=? ORDER BY name',[site()]);
+    $warehouses = rows('SELECT id,name,kind,active FROM warehouses WHERE site_id=? ORDER BY name',[site()]);
+    // Stock transférable : lots non périmés, par emplacement.
     $stock = rows("SELECT l.warehouse_id,p.id,p.name,p.sku,p.base_unit,SUM(b.qty) AS qty
         FROM stock_levels l JOIN products p ON p.id=l.product_id JOIN warehouses w ON w.id=l.warehouse_id
         JOIN batches b ON b.warehouse_id=l.warehouse_id AND b.product_id=l.product_id
-        WHERE w.site_id=? AND w.kind='depot' AND p.station='bar' AND b.qty>0 AND (b.expires_on IS NULL OR b.expires_on>=CURDATE())
+        WHERE w.site_id=? AND w.active=1 AND b.qty>0 AND (b.expires_on IS NULL OR b.expires_on>=CURDATE())
         GROUP BY l.warehouse_id,p.id,p.name,p.sku,p.base_unit ORDER BY p.name",[site()]);
-    $transfers = rows('SELECT t.*,s.name AS source,b.name AS target,u.email FROM depot_transfers t
-        JOIN warehouses s ON s.id=t.source_id JOIN warehouses b ON b.id=t.target_id JOIN users u ON u.id=t.actor_id
+    $transfers = rows('SELECT t.*,s.name AS source,b.name AS target,u.email,su.email AS shipped_email,ru.email AS received_email
+        FROM depot_transfers t JOIN warehouses s ON s.id=t.source_id JOIN warehouses b ON b.id=t.target_id JOIN users u ON u.id=t.actor_id
+        LEFT JOIN users su ON su.id=t.shipped_by LEFT JOIN users ru ON ru.id=t.received_by
         WHERE t.site_id=? ORDER BY t.id DESC LIMIT 100',[site()]);
     $lines = [];
     if (isset($_GET['id'])) {
         $transfer = scoped('depot_transfers',id($_GET,'id'));
-        $lines = rows('SELECT p.name,p.base_unit,l.qty FROM depot_transfer_lines l JOIN products p ON p.id=l.product_id WHERE l.transfer_id=? ORDER BY p.name',[$transfer['id']]);
+        $lines = transferLines((int)$transfer['id']);
     }
-    return compact('warehouses','stock','transfers','lines');
-}
-
-function depotAction(array $d): array
-{
-    need('stock');
-    $source = id($d,'warehouse_id');
-    $target = id($d,'target_id');
-    if ($source === $target) fail('Choisissez deux emplacements distincts.');
-    $locks = [];
-    foreach ([min($source,$target),max($source,$target)] as $id) $locks[$id] = scoped('warehouses',$id,true);
-    if ($locks[$source]['kind'] !== 'depot' || $locks[$target]['kind'] !== 'bar') fail('Choisissez un dépôt source et un bar destinataire.');
-    $reference = field($d,'reference',70);
-    $lines = [];
-    foreach (items($d,'lines',50) as $line) {
-        $product = id($line,'product_id');
-        product($product,"station='bar'");
-        if (isset($lines[$product])) fail('Chaque boisson doit apparaître une seule fois dans le bon.');
-        $lines[$product] = round(number($line,'qty',0.001,1000000),3);
-    }
-    ksort($lines);
-    $id = insert('INSERT INTO depot_transfers(site_id,source_id,target_id,actor_id,reference) VALUES(?,?,?,?,?)',[site(),$source,$target,actor(),$reference]);
-    foreach ($lines as $product=>$qty) {
-        transferStock($source,$target,$product,$qty,'DB-'.$id,true);
-        q('INSERT INTO depot_transfer_lines VALUES(?,?,?)',[$id,$product,$qty]);
-    }
-    audit('depot.transfer',(string)$id,['source'=>$source,'target'=>$target,'reference'=>$reference]);
-    return ['id'=>$id];
+    $in_transit = stockInTransit();
+    return compact('warehouses','stock','transfers','lines','in_transit');
 }
 
 function purchaseReceiptRows(?int $id = null): array

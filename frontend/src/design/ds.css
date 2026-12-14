@@ -137,3 +137,7 @@ kbd { color: var(--rb-ink); }
 .rb-lock-form{display:grid;gap:var(--rb-space-3)}
 .rb-pin{letter-spacing:.5em;font-family:var(--rb-font-mono);font-size:1.4rem;text-align:center}
 .rb-lock-error{color:var(--rb-danger);font-weight:600;margin:0}
+
+/* Barre de filtres d'un registre (Phase 3, lot C) */
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin:0 0 1rem}
+.filters label{display:flex;flex-direction:column;gap:.25rem;margin:0}
