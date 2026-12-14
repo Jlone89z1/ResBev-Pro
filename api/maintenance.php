@@ -10,7 +10,7 @@ const OPERATIONAL_TABLES = [
     'reservations','orders','order_lines','cash_sessions','cash_balances','payments','invoices',
     'credit_receipts','expenses','shifts','operations','gl_periods','gl_entries','gl_lines',
     'supplier_settlements','asset_levels','asset_movements','depot_transfers','depot_transfer_lines','depot_transfer_batches',
-    'purchase_receipts','fiscal_closures',
+    'purchase_receipts','fiscal_closures','credit_notes','cash_counts','cash_method_totals','report_sequences',
 ];
 
 function isSuperAdmin(array $account): bool

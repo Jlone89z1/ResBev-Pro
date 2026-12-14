@@ -47,10 +47,10 @@ function reports(): array
     $period = [site(),$from,$to];
     $sales = rows("SELECT DATE(i.issued_at) AS day,COUNT(*) AS orders,SUM(o.total) AS revenue,COALESCE(SUM(o.total_cdf),0) AS revenue_cdf
         FROM invoices i JOIN orders o ON o.id=i.order_id
-        WHERE i.site_id=? AND i.issued_at>=? AND i.issued_at<DATE_ADD(?,INTERVAL 1 DAY) GROUP BY DATE(i.issued_at) ORDER BY day",$period);
+        WHERE i.site_id=? AND o.status<>'refunded' AND i.issued_at>=? AND i.issued_at<DATE_ADD(?,INTERVAL 1 DAY) GROUP BY DATE(i.issued_at) ORDER BY day",$period);
     $products = rows("SELECT l.description,SUM(l.quantity) AS quantity,ROUND(SUM(COALESCE(l.unit_price_cdf/o.cdf_rate,l.unit_price)*l.quantity),2) AS sales_ex_tax,
         ROUND(SUM((COALESCE(l.unit_price_cdf/o.cdf_rate,l.unit_price)-l.unit_cost)*l.quantity),2) AS margin FROM invoices i JOIN orders o ON o.id=i.order_id JOIN order_lines l ON l.order_id=i.order_id
-        WHERE i.site_id=? AND i.issued_at>=? AND i.issued_at<DATE_ADD(?,INTERVAL 1 DAY)
+        WHERE i.site_id=? AND o.status<>'refunded' AND i.issued_at>=? AND i.issued_at<DATE_ADD(?,INTERVAL 1 DAY)
         GROUP BY l.description ORDER BY sales_ex_tax DESC",$period);
     $totalSales = array_sum(array_column($products,'sales_ex_tax'));
     $cumulative = 0.0;
@@ -66,7 +66,7 @@ function reports(): array
         WHERE w.site_id=? AND m.created_at>=? AND m.created_at<DATE_ADD(?,INTERVAL 1 DAY) AND m.reason IN ('loss','internal')
         GROUP BY p.name,m.reason",$period);
     $team = rows("SELECT u.email,COUNT(*) AS orders,SUM(o.total) AS revenue,COALESCE(SUM(o.total_cdf),0) AS revenue_cdf FROM invoices i JOIN orders o ON o.id=i.order_id
-        JOIN users u ON u.id=o.user_id WHERE i.site_id=? AND i.issued_at>=? AND i.issued_at<DATE_ADD(?,INTERVAL 1 DAY)
+        JOIN users u ON u.id=o.user_id WHERE i.site_id=? AND o.status<>'refunded' AND i.issued_at>=? AND i.issued_at<DATE_ADD(?,INTERVAL 1 DAY)
         GROUP BY u.email ORDER BY revenue DESC",$period);
     $anomalies = rows("SELECT DATE(a.created_at) AS day,u.email,COUNT(*) AS cancellations FROM audit_logs a JOIN users u ON u.id=a.user_id
         WHERE a.site_id=? AND a.created_at>=? AND a.created_at<DATE_ADD(?,INTERVAL 1 DAY) AND a.action='order.cancel'
@@ -162,13 +162,13 @@ function screen(string $route): array
             'orders'=>rows("SELECT id,total,total_cdf,cdf_rate,created_at FROM orders WHERE site_id=? AND status='open' ORDER BY id LIMIT 400",$site),
             'rates'=>rows('SELECT r.* FROM exchange_rates r JOIN (SELECT currency,MAX(day) AS day FROM exchange_rates WHERE site_id=? AND day<=CURDATE() GROUP BY currency) active ON active.currency=r.currency AND active.day=r.day WHERE r.site_id=? ORDER BY r.currency',[site(),site()]),
             'rate_history'=>rows('SELECT currency,day,rate FROM exchange_rates WHERE site_id=? ORDER BY day DESC,currency LIMIT 60',$site),
-            'sessions'=>rows('SELECT * FROM cash_sessions WHERE site_id=? AND user_id=? ORDER BY id DESC LIMIT 30',[site(),actor()]),
+            'sessions'=>rows('SELECT id,site_id,user_id,opening,opened_at,closed_at,business_day,closing_note,z_number FROM cash_sessions WHERE site_id=? AND user_id=? ORDER BY id DESC LIMIT 30',[site(),actor()]),
             'payment_summary'=>rows('SELECT p.session_id,p.currency,p.method,SUM(p.amount) AS amount
                 FROM payments p JOIN cash_sessions c ON c.id=p.session_id
                 WHERE c.site_id=? AND c.user_id=? GROUP BY p.session_id,p.currency,p.method
                 ORDER BY p.session_id DESC,p.currency,p.method LIMIT 300',[site(),actor()]),
             'balances'=>rows('SELECT b.*,b.counted-b.expected AS difference FROM cash_balances b JOIN cash_sessions c ON c.id=b.session_id WHERE c.site_id=? AND c.user_id=? ORDER BY c.id DESC,b.currency LIMIT 90',[site(),actor()]),
-            'invoices'=>rows('SELECT i.*,o.total,o.total_cdf FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.site_id=? ORDER BY i.id DESC LIMIT 100',$site)],
+            'invoices'=>rows('SELECT i.*,o.total,o.total_cdf,o.status FROM invoices i JOIN orders o ON o.id=i.order_id WHERE i.site_id=? ORDER BY i.id DESC LIMIT 100',$site)],
         'office' => ['expenses'=>rows('SELECT * FROM expenses WHERE site_id=? ORDER BY incurred_on DESC,id DESC LIMIT 200',$site),
             'employees'=>rows('SELECT * FROM employees WHERE site_id=? ORDER BY name',$site),
             'shifts'=>rows('SELECT s.*,e.name FROM shifts s JOIN employees e ON e.id=s.employee_id WHERE e.site_id=? ORDER BY s.starts_at DESC LIMIT 200',$site),
@@ -196,7 +196,7 @@ function invoiceView(): array
     unset($line);
     $invoice['receipt_profile'] = $invoice['receipt_profile'] !== null ? json_decode($invoice['receipt_profile'],true,16,JSON_THROW_ON_ERROR) : null;
     return ['invoice'=>$invoice,'lines'=>$lines,
-        'payments'=>rows('SELECT method,currency,amount,rate,base_amount,reference FROM payments WHERE order_id=? ORDER BY id',[$invoice['order_id']])];
+        'payments'=>rows('SELECT id,order_id,kind,method,currency,amount,rate,base_amount,reference,created_at FROM payments WHERE order_id=? ORDER BY id',[$invoice['order_id']])];
 }
 
 /** Journal d'audit filtré côté serveur, paginé, limité à l'établissement actif. */

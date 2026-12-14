@@ -16,6 +16,7 @@ require __DIR__.'/suite.php';
 require __DIR__.'/maintenance.php';
 require __DIR__.'/catalogue.php';
 require __DIR__.'/logistics.php';
+require __DIR__.'/cash.php';
 
 date_default_timezone_set('Africa/Kinshasa');
 header('Cache-Control: no-store');
@@ -185,6 +186,7 @@ try {
             'depot' => depotView(),
             'stock/ledger' => stockLedger(),
             'inventory/report' => campaignReport(),
+            'cash/report' => cashReport(),
             'settings' => settingsView(),
             'fiscal' => fiscalView(),
             'maintenance' => maintenanceView(),
@@ -233,6 +235,7 @@ try {
             'tickets' => kds($data),
             'cash' => cashAction($data),
             'payments' => pay($data),
+            'orders/refund' => refundOrder($data),
             'checkout' => checkout($data),
             'credit/settle' => settleCredit($data),
             'rates' => (function () use ($data) {
