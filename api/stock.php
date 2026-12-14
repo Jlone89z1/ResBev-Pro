@@ -138,8 +138,10 @@ function purchase(array $d): array
         $warehouse = scoped('warehouses',id($d,'warehouse_id'));
         $purchase = insert('INSERT INTO purchase_orders(supplier_id,warehouse_id) VALUES(?,?)',[$supplier['id'],$warehouse['id']]);
         foreach (items($d,'lines') as $line) {
-            q('INSERT INTO purchase_lines(purchase_id,product_id,qty,cost) VALUES(?,?,?,?)',[
-                $purchase,(int)product(id($line,'product_id'))['id'],round(number($line,'qty',0.001,1000000),3),number($line,'cost'),
+            $product = product(id($line,'product_id'));
+            $amount = purchaseLineQuantity($line,$product);
+            q('INSERT INTO purchase_lines(purchase_id,product_id,qty,cost,packaging_id,packaging_qty) VALUES(?,?,?,?,?,?)',[
+                $purchase,(int)$product['id'],$amount['qty'],$amount['cost'],$amount['packaging_id'],$amount['packaging_qty'],
             ]);
         }
     } else {
@@ -156,12 +158,14 @@ function purchase(array $d): array
             if ($qty > round((float)$line['qty']-(float)$line['received'],3)) fail('Quantité supérieure au solde du bon.');
             $lot = field($d,'lot',80,true) ?: 'BC-'.$purchase;
             $expires = dateField($d,'expires_on',true);
+            if (!$expires && product((int)$line['product_id'])['tracks_expiry']) fail('Cet article est suivi par date de péremption : saisissez-la à la réception.');
             $move = stockChange((int)$order['warehouse_id'],(int)$line['product_id'],$qty,'receipt','BC-'.$purchase,(float)$line['cost'],$lot,$expires);
             $receipt = insert('INSERT INTO purchase_receipts(purchase_id,movement_id,received_by,lot,expires_on) VALUES(?,?,?,?,?)',[
                 $purchase,$move['id'],actor(),$lot,$expires,
             ]);
             ledgerStockReceipt($purchase,$move['id'],$qty*(float)$line['cost']);
             q('UPDATE purchase_lines SET received=received+? WHERE id=?',[$qty,$line['id']]);
+            rememberSupplierCost((int)$order['supplier_id'],(int)$line['product_id'],(float)$line['cost']);
             $remaining = one('SELECT COUNT(*) AS n FROM purchase_lines WHERE purchase_id=? AND received<qty',[$purchase]);
             q('UPDATE purchase_orders SET status=? WHERE id=?',[$remaining['n'] ? 'partial' : 'received',$purchase]);
         }

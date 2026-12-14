@@ -9,7 +9,8 @@ function masterDefinitions(): array
         'offers'=>['catalog',['product_id'=>'id','label'=>'text','factor'=>'positive','tax_pct'=>'tax','active'=>['0','1']]],
         'customers'=>['pos',['name'=>'text','phone'=>'optional','credit_limit'=>'money']],
         'dining_tables'=>['pos',['room'=>'text','name'=>'text','seats'=>'integer']],
-        'suppliers'=>['purchase',['name'=>'text','contact'=>'optional','lead_days'=>'integer']],
+        'suppliers'=>['purchase',['name'=>'text','contact'=>'optional','lead_days'=>'integer','phone'=>'optional','email'=>'optional','address'=>'optional',
+            'nif'=>'optional','rccm'=>'optional','payment_days'=>'count','currency'=>['CDF','USD'],'active'=>['0','1']]],
         'expenses'=>['master',['label'=>'text','category'=>'text','amount'=>'positive','incurred_on'=>'date']],
         'employees'=>['master',['name'=>'text','position'=>'text','contract'=>'text']],
         'operations'=>['master',['kind'=>['delivery','event','equipment','message','returnable','supplier_invoice','supplier_payment','attendance','waste','open_bottle','review'],'label'=>'text','detail'=>'detail','status'=>['open','progress','closed'],'due_on'=>'optional_date']],
@@ -26,7 +27,8 @@ function master(array $d): array
     foreach ($fields as $field => $type) {
         $record[$field] = match ($type) {
             'text' => field($d,$field,match($field){'name','label'=> $table === 'offers' ? 100 : ($table === 'warehouses' ? 120 : ($table === 'dining_tables' ? 90 : 150)), 'base_unit'=>30, 'phone'=>60, 'room'=>90,'position'=>100,default=>80}),
-            'optional' => field($d,$field,$field === 'phone' ? 60 : 190,true),
+            'optional' => field($d,$field,match($field){'phone','nif','rccm'=>60,default=>190},true),
+            'count' => ($d[$field] ?? '') === '' ? 0 : (int)number($d,$field,0,3650),
             'detail' => field($d,$field,500),
             'optional_date' => dateField($d,$field,true),
             'date' => dateField($d,$field),
@@ -35,7 +37,7 @@ function master(array $d): array
             'tax' => number($d,$field,0,100),
             'money' => number($d,$field),
             'positive' => number($d,$field,$field === 'factor' ? 0.001 : 0.01),
-            default => choice($d + ['active'=>'1','kind'=>$table==='warehouses'?'depot':''],$field,$type),
+            default => choice($d + ['active'=>'1','currency'=>'CDF','kind'=>$table==='warehouses'?'depot':''],$field,$type),
         };
     }
     if ($table === 'products') {
@@ -47,13 +49,15 @@ function master(array $d): array
             if ($barcode !== '' && (!preg_match('/^[A-Z0-9][A-Z0-9._-]*$/D',$barcode) || str_starts_with($barcode,'RB-'))) {
                 fail('Code-barres fournisseur invalide. Le préfixe RB- est réservé aux étiquettes internes.');
             }
-            if ($barcode !== '' && q('SELECT id FROM products WHERE supplier_barcode=? AND id<>? AND company_id=?',[
-                $barcode,empty($d['id']) ? 0 : id($d,'id'),company(),
-            ])->fetch()) fail('Ce code-barres fournisseur est déjà attribué.',409);
+            if ($barcode !== '') assertBarcodeFree($barcode,empty($d['id']) ? 0 : id($d,'id'));
             $record['supplier_barcode'] = $barcode === '' ? null : $barcode;
         }
         if (array_key_exists('brand',$d)) $record['brand'] = field($d,'brand',100,true);
         if (array_key_exists('description',$d)) $record['description'] = field($d,'description',500,true);
+        $record['base_unit'] = unitCode($record['base_unit']);
+        if (array_key_exists('volume_ml',$d)) $record['volume_ml'] = ($d['volume_ml'] ?? '') === '' ? null : (int)number($d,'volume_ml',1,100000);
+        if (array_key_exists('abv_pct',$d)) $record['abv_pct'] = ($d['abv_pct'] ?? '') === '' ? null : round(number($d,'abv_pct',0,100),2);
+        if (array_key_exists('tracks_expiry',$d)) $record['tracks_expiry'] = (int)choice($d,'tracks_expiry',['0','1']);
     }
     if ($table === 'offers') {
         $record['price_cdf'] = isset($d['price_cdf']) && $d['price_cdf']!=='' ? round(number($d,'price_cdf',0.01,1000000000),2) : null;
@@ -96,6 +100,7 @@ function master(array $d): array
         $markers = implode(',',array_fill(0,count($record),'?'));
         $key = insert("INSERT INTO $table($columns) VALUES($markers)",array_values($record));
     }
+    if ($table === 'offers') recordOfferPrice($key);
     if ($table === 'products' && ($d['initial_price_cdf'] ?? '') !== '') {
         if (!empty($d['id'])) fail('Utilisez Formats et tarifs du site pour une fiche existante.');
         master(['table'=>'offers','product_id'=>$key,'label'=>field($d,'initial_format',100,true) ?: $record['base_unit'],

@@ -18,17 +18,27 @@ export function Purchase({data,mutate,request,can}) {
       <Summary label="Réceptions" value={data.receipts.length} caption="Réceptions récentes"/>
       <Summary label="Bons terminés" value={data.orders.filter(o=>o.status==='received').length} caption="Sur les bons affichés"/>
     </div>
-    <Records title="Fournisseurs" table="suppliers" data={data.suppliers} columns={['name','contact','lead_days']} mutate={mutate}/>
+    <Records title="Fournisseurs" table="suppliers" wide data={data.suppliers} columns={['name','contact','phone','nif','lead_days','payment_days','currency','active']} mutate={mutate}/>
+    <Panel title="Articles par fournisseur" wide>
+      <p>Référence du fournisseur, conditionnement habituel et dernier coût reçu (mis à jour à chaque réception).</p>
+      <Form fields={[select('supplier_id','Fournisseur',options(data.suppliers)),select('product_id','Article',options(data.products,r=>r.name+' · '+r.base_unit)),
+        text('supplier_ref','Référence fournisseur',{optional:true}),select('packaging_id','Conditionnement habituel',options(data.packagings,r=>r.product+' · '+r.label),true),
+        {...select('preferred','Fournisseur préféré pour cet article',[['0','Non'],['1','Oui']]),value:'0'}]}
+        button="Enregistrer le référencement" submit={d=>mutate('catalog/manage',{...d,action:'supplier_product'})}/>
+      <DataTable data={data.supplier_products.map(r=>({...r,packaging:r.packaging?r.packaging+' ('+Number(r.factor)+' '+r.base_unit+')':'—',
+        last_cost:r.last_cost==null?'—':usd(r.last_cost)+' / '+r.base_unit,preferred:Number(r.preferred)?'Oui':'Non'}))}
+        columns={['supplier','product','supplier_ref','packaging','last_cost','last_cost_at','preferred']}
+        actions={r=><Button type="button" onClick={()=>mutate('catalog/manage',{action:'supplier_product_delete',supplier_id:r.supplier_id,product_id:r.product_id})}>Retirer</Button>}/>
+    </Panel>
     <Panel title="Nouveau bon de commande">
-      <Form fields={[select('product_id','Produit',options(data.products,r=>r.name+' · '+r.base_unit)),num('qty','Quantité','',0.001,0.001),num('cost','Coût unitaire USD')]}
-       button="Ajouter une ligne" submit={d=>{
-        if(lines.some(l=>l.product_id===d.product_id)) throw new Error('Produit déjà dans le bon.')
-        setLines([...lines,d])
-       }}/>
+      <PurchaseLine products={data.products} packagings={data.packagings} onAdd={line=>{
+        if(lines.some(l=>l.product_id===line.product_id)) throw new Error('Produit déjà dans le bon.')
+        setLines([...lines,line])
+      }}/>
       {!!lines.length&&<><DataTable data={lines.map(x=>({...x,name:data.products.find(p=>String(p.id)===x.product_id)?.name}))}
-        columns={['name','qty','cost']} actions={r=><Button onClick={()=>setLines(lines.filter(l=>l.product_id!==r.product_id))}>Retirer</Button>}/>
+        columns={['name','entered','qty','cost']} actions={r=><Button onClick={()=>setLines(lines.filter(l=>l.product_id!==r.product_id))}>Retirer</Button>}/>
         <Form fields={[select('supplier_id','Fournisseur',options(data.suppliers)),select('warehouse_id','Dépôt',options(data.warehouses))]}
-          button="Créer le bon" submit={async d=>{await mutate('purchase',{...d,action:'create',lines});setLines([])}}/></>}
+          button="Créer le bon" submit={async d=>{await mutate('purchase',{...d,action:'create',lines:lines.map(({entered,...line})=>line)});setLines([])}}/></>}
     </Panel>
     <Panel title="Bons de commande" wide><DataTable data={data.orders} columns={['id','supplier','warehouse','status','created_at']}
       actions={can('stock.validate')?r=>r.status==='draft'&&<Button onClick={()=>mutate('purchase',{id:r.id,action:'approve'})}>Approuver</Button>:null}/></Panel>
@@ -57,3 +67,38 @@ export function Purchase({data,mutate,request,can}) {
   </Grid>
 }
 
+
+/** Ligne de bon : saisie à l'unité de stock ou par conditionnement (casier, carton…), avec conversion affichée. */
+function PurchaseLine({products,packagings,onAdd}) {
+  const [product,setProduct]=useState('')
+  const [packaging,setPackaging]=useState('')
+  const [qty,setQty]=useState('')
+  const [cost,setCost]=useState('')
+  const [error,setError]=useState('')
+  const item=products.find(p=>String(p.id)===product)
+  const choices=packagings.filter(k=>String(k.product_id)===product&&Number(k.active)&&Number(k.for_purchase))
+  const pack=choices.find(k=>String(k.id)===packaging)
+  const amount=Number(String(qty).replace(',','.'))
+  const base=pack&&amount>0?Math.round(amount*Number(pack.factor)*1000)/1000:amount
+  return <form className="fields" onSubmit={e=>{
+    e.preventDefault()
+    try {
+      if(!item||!(amount>0)||!(Number(cost)>=0)||cost==='')throw new Error('Complétez l’article, la quantité et le coût.')
+      const unitLabel=pack?pack.label:item.base_unit
+      onAdd(pack?{product_id:product,packaging_id:packaging,packaging_qty:amount,cost,entered:amount+' × '+unitLabel}
+        :{product_id:product,qty:amount,cost,entered:amount+' '+unitLabel})
+      setQty('');setCost('');setError('')
+    } catch(err){setError(err.message)}
+  }}>
+    <label>Produit<select className="form-control form-control-sm" value={product} required onChange={e=>{setProduct(e.target.value);setPackaging('')}}>
+      <option value="">Sélectionner</option>{products.map(p=><option key={p.id} value={p.id}>{p.name} · {p.base_unit}</option>)}</select></label>
+    <label>Saisir en<select className="form-control form-control-sm" value={packaging} onChange={e=>setPackaging(e.target.value)} disabled={!choices.length}>
+      <option value="">{item?item.base_unit:'Unité de stock'}</option>{choices.map(k=><option key={k.id} value={k.id}>{k.label} ({Number(k.factor)} {k.base_unit})</option>)}</select></label>
+    <label>Quantité<input className="form-control form-control-sm rb-numeric" inputMode="decimal" value={qty} required onChange={e=>setQty(e.target.value)}/>
+      {pack&&amount>0&&<small className="rb-help">= {base.toLocaleString('fr-FR')} {pack.base_unit}</small>}</label>
+    <label>{pack?'Coût USD par '+pack.label:'Coût unitaire USD'}<input className="form-control form-control-sm rb-numeric" type="number" step="0.000001" min="0" value={cost} required onChange={e=>setCost(e.target.value)}/>
+      {pack&&Number(cost)>0&&<small className="rb-help">= {usd(Number(cost)/Number(pack.factor))} par {pack.base_unit}</small>}</label>
+    {error&&<p className="rb-lock-error" role="alert">{error}</p>}
+    <Button type="submit" className="btn btn-primary primary">Ajouter une ligne</Button>
+  </form>
+}
