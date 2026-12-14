@@ -98,8 +98,8 @@ function stockAction(array $d): array
     if ($type === 'count') {
         $level = stockLock($warehouse,$product);
         $revision = q('SELECT id FROM stock_movements WHERE warehouse_id=? AND product_id=? ORDER BY id DESC LIMIT 1 FOR UPDATE',[$warehouse,$product])->fetch() ?: ['id'=>0];
-        $count = insert('INSERT INTO inventories(warehouse_id,product_id,counted,expected,movement_id) VALUES(?,?,?,?,?)', [
-            $warehouse,$product,$qty,$level['qty'],$revision['id'],
+        $count = insert('INSERT INTO inventories(warehouse_id,product_id,counted,expected,movement_id,created_by) VALUES(?,?,?,?,?,?)', [
+            $warehouse,$product,$qty,$level['qty'],$revision['id'],actor(),
         ]);
         audit('inventory.count',(string) $count,['reference'=>$reference]);
         return ['id'=>$count];
@@ -133,11 +133,12 @@ function validateCount(array $d): array
     $valid = (int)$revision['id'] === (int)$count['movement_id'];
     $delta = round((float)$count['counted'] - (float)$count['expected'],3);
     if ($valid && $delta != 0) {
+        requireSecondApprover([$count['created_by']]);
         $move = stockChange($warehouse,$product,$delta,'inventory','INV-' . $count['id']);
         ledgerStockAdjustment($move['id'],cents($delta*$move['cost']),$delta>0?'758':'658','Écart d’inventaire');
     }
     $status = $valid ? 'approved' : 'stale';
-    q('UPDATE inventories SET status=? WHERE id=?',[$status,$count['id']]);
+    q('UPDATE inventories SET status=?,approved_by=? WHERE id=?',[$status,actor(),$count['id']]);
     audit('inventory.' . $status,(string)$count['id'],['delta'=>$delta]);
     return ['status'=>$status];
 }

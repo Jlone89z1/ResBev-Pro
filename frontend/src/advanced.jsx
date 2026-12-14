@@ -53,45 +53,75 @@ export function Security({data,request,mutate,onProfile,section}) {
 }
 
 const campaignStates={counting:'Comptage',submitted:'En validation',posted:'Ajusté',cancelled:'Annulé'}
+const countStates={to_count:'À compter',first_count:'1er comptage fait',mismatch:'Écart à arbitrer',counted:'Compté',arbitrated:'Arbitré'}
 export function Inventory({data,mutate,request,can}) {
   const [id,setId]=useState('')
-  const [lines,setLines]=useState([])
+  const [detail,setDetail]=useState({lines:[]})
+  const [report,setReport]=useState(null)
+  const lines=detail.lines
   const selected=data.campaigns.find(c=>String(c.id)===String(id))
   const [scanned,setScanned]=useState('')
   const [error,setError]=useState('')
   useEffect(()=>{
     let active=true
-    if(id)request('inventory?id='+id).then(x=>{if(active){setLines(x.lines);setError('')}}).catch(e=>{if(active)setError(e.message)})
+    if(id)request('inventory?id='+id).then(x=>{if(active){setDetail(x);setError('')}}).catch(e=>{if(active)setError(e.message)})
     return()=>{active=false}
   },[id,data,request])
-  const remaining=lines.filter(l=>l.counted===null).length
+  const double=Number(selected?.double_count)
+  const blind=selected?.state==='counting'
+  const remaining=lines.filter(l=>!['counted','arbitrated'].includes(l.count_status)).length
+  const rows=lines.map(l=>({...l,count_status:countStates[l.count_status]||l.count_status}))
+  const columns=blind?['sku','name','base_unit','count_status',double?'my_count':'counted']
+    :['sku','name','base_unit',...(double?['count1','count2']:[]),'counted','expected','difference','unit_cost','value']
+  const values=blind?null:lines.reduce((t,l)=>{const v=Number(l.value||0);return v>0?{...t,gain:t.gain+v}:{...t,loss:t.loss+v}},{gain:0,loss:0})
+  async function openReport(){try{setReport(await request('inventory/report?id='+id))}catch(e){setError(e.message)}}
   return <Grid>
     <Panel title="Ouvrir une campagne" wide>
       <Form fields={[text('title','Intitulé'),select('warehouse_id','Dépôt',options(data.warehouses)),
-        select('product_id','Article ciblé (vide pour tous les articles suivis)',options(data.products,p=>p.sku+' · '+p.name),true)]}
+        select('product_id','Article ciblé (vide pour tous les articles suivis)',options(data.products,p=>p.sku+' · '+p.name),true),
+        {...select('double_count','Double comptage (deux personnes, arbitrage en cas d’écart)',[['0','Non'],['1','Oui']]),value:'0'}]}
         submit={async d=>setId((await mutate('inventory',{action:'create',...d})).id)}/>
+      {data.second_approval&&<p>Les écarts sont approuvés par un autre utilisateur que celui qui a compté ou soumis (Paramètres → Général).</p>}
     </Panel>
     <Panel title="Campagnes" wide>
-      <DataTable data={data.campaigns.map(c=>({...c,status:campaignStates[c.state]}))} columns={['id','title','warehouse','status','created_at','posted_at']}
-        actions={c=><Button onClick={()=>{setLines([]);setId(c.id);setScanned('')}}>Ouvrir</Button>}/>
+      <DataTable data={data.campaigns.map(c=>({...c,status:campaignStates[c.state],gain_value:c.gain_value??'—',loss_value:c.loss_value??'—'}))}
+        columns={['id','title','warehouse','status','created_email','submitted_email','posted_email','gain_value','loss_value']}
+        actions={c=><Button onClick={()=>{setDetail({lines:[]});setReport(null);setId(c.id);setScanned('')}}>Ouvrir</Button>}/>
     </Panel>
-    {selected&&<Panel title={selected.title} wide action={<Button onClick={()=>csv('inventaire-'+id,lines,['sku','name','base_unit','counted',...(selected.state==='counting'?[]:['expected','difference'])])}>Exporter CSV</Button>}>
+    {selected&&<Panel title={selected.title+(double?' · double comptage':'')} wide action={<>
+      {!blind&&<Button onClick={openReport}>Rapport imprimable</Button>}
+      <Button onClick={()=>csv('inventaire-'+id,rows,columns)}>Exporter CSV</Button></>}>
       {error&&<ErrorToast message={error}/>}
-      {selected.state==='counting'&&<>
-        <p>{remaining} ligne(s) à compter. Quantités théoriques masquées dans cette vue.</p>
+      {blind&&<>
+        <p>{remaining} ligne(s) à terminer. Le stock théorique{double?' et les comptages des autres':''} restent masqués pendant le comptage.</p>
         <Form fields={[text('sku','Code article (scanner ou saisir)')]} button="Trouver l’article"
           submit={d=>{const l=lines.find(r=>r.sku===d.sku.trim());if(!l)throw Error('Article absent de cette campagne.');setScanned(l.product_id)}}/>
-        <Form key={String(scanned)} fields={[{...select('product_id','Article',options(lines,l=>l.name+' · '+l.base_unit,'product_id')),value:scanned},num('counted','Quantité comptée','',0.001)]}
-          button="Saisir le comptage" submit={d=>mutate('inventory',{action:'count',id,...d})}/>
+        <Form key={String(scanned)} fields={[{...select('product_id','Article',options(lines,l=>l.name+' · '+l.base_unit+(double?' · '+countStates[l.count_status]:''),'product_id')),value:scanned},num('counted','Quantité comptée','',0.001)]}
+          button={double?'Enregistrer mon comptage':'Saisir le comptage'} submit={d=>mutate('inventory',{action:'count',id,...d})}/>
         <Button className="primary" disabled={remaining>0||!lines.length} onClick={()=>mutate('inventory',{action:'submit',id})}>Soumettre à validation</Button>
       </>}
+      {!blind&&values&&<div className="metrics">
+        <Summary label="Excédents" value={usd(values.gain)} caption="Valeur au coût moyen"/>
+        <Summary label="Manquants" value={usd(values.loss)} caption="Valeur au coût moyen"/>
+        <Summary label="Écart net" value={usd(values.gain+values.loss)} caption={selected.state==='posted'?'Ajustement enregistré':'À approuver'}/>
+      </div>}
       {selected.state==='submitted'&&can('stock.validate')&&<div className="actions">
-        <Button className="primary" onClick={async()=>{if(await requestConfirmation('Enregistrer les écarts dans le stock ?'))mutate('inventory',{action:'post',id})}}>Valider et ajuster</Button>
+        <Button className="primary" onClick={async()=>{if(await requestConfirmation('Approuver et enregistrer les écarts dans le stock ?'))mutate('inventory',{action:'post',id})}}>Approuver et ajuster</Button>
         <Button onClick={()=>mutate('inventory',{action:'reopen',id})}>Rouvrir pour recompter</Button>
       </div>}
       {['counting','submitted'].includes(selected.state)&&can('stock.validate')&&<p><Button onClick={async()=>{if(await requestConfirmation('Annuler cette campagne ?'))mutate('inventory',{action:'cancel',id})}}>Annuler la campagne</Button></p>}
-      <DataTable data={lines} columns={['sku','name','base_unit','counted',...(selected.state==='counting'?[]:['expected','difference'])]}/>
+      <DataTable data={rows} columns={columns}/>
     </Panel>}
+    {report&&<section className="panel wide invoice receipt inventory-report">
+      <header className="panel-head"><h2>Rapport d’inventaire CAMP-{report.campaign.id}</h2><div className="actions no-print">
+        <Button onClick={()=>window.print()}>Imprimer / PDF</Button><Button onClick={()=>setReport(null)}>Fermer</Button></div></header>
+      <p><strong>{report.establishment}</strong> · {report.campaign.warehouse}<br/>{report.campaign.title}{Number(report.campaign.double_count)?' · double comptage':''}</p>
+      <p>Ouverte le {report.campaign.created_at} par {report.people.created}<br/>Soumise le {report.campaign.submitted_at||'—'} par {report.people.submitted||'—'}<br/>
+        {report.campaign.state==='posted'?<>Approuvée le {report.campaign.posted_at} par {report.people.posted}</>:'En attente d’approbation'}</p>
+      <DataTable data={report.lines} columns={['sku','name','base_unit',...(Number(report.campaign.double_count)?['count1','count2']:[]),'counted','expected','difference','unit_cost','value']}/>
+      <p>Excédents {usd(report.gain)} · Manquants {usd(report.loss)} · <strong>Écart net {usd(report.net)}</strong></p>
+      <p className="signatures">Compteur(s) : ____________ &nbsp; Approbateur : ____________</p>
+    </section>}
   </Grid>
 }
 
