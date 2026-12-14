@@ -266,6 +266,23 @@ function Login({onLogin}) {
     </div>
   </main>
 }
+function PublicVerify({code}) {
+  const [data,setData]=useState(null)
+  const [error,setError]=useState('')
+  useEffect(()=>{api('public/verify?code='+encodeURIComponent(code)).then(setData).catch(e=>setError(e.message))},[code])
+  return <main className="public-menu public-verify"><Brand/><h1>Vérification de facture</h1>
+    {!data&&!error&&<LoadingShell message="Vérification…"/>}
+    {error&&<p className="verify-result verify-bad" role="alert">{error}</p>}
+    {data&&<section className={'verify-result '+(data.status==='refunded'?'verify-warn':'verify-ok')}>
+      <h2>{data.status==='refunded'?'Facture authentique, annulée par un avoir':'Facture authentique'}</h2>
+      <dl><dt>Numéro</dt><dd>{data.number}</dd><dt>Émetteur</dt><dd>{data.company}{data.nif&&' · NIF '+data.nif}</dd>
+        <dt>Établissement</dt><dd>{data.site}</dd><dt>Date</dt><dd>{data.issued_at}</dd>
+        <dt>Montant TTC</dt><dd>{data.currency==='CDF'?cdf(data.total):data.total+' USD'}</dd>
+        {data.credit_note&&<><dt>Avoir</dt><dd>{data.credit_note} du {data.refunded_at}</dd></>}</dl>
+      <p>Comparez ces informations avec le document qui vous a été remis.</p></section>}
+  </main>
+}
+
 function PublicMenu({site}) {
   const [data,setData]=useState(null)
   const [error,setError]=useState('')
@@ -533,14 +550,16 @@ function LockScreen({profile,onUnlock,onLogout}) {
 function App(){
   const [profile,setProfile]=useState(undefined)
   const menu=new URLSearchParams(location.search).get('menu')
+  const verify=new URLSearchParams(location.search).get('verify')
   useEffect(()=>{
-    if(!menu)api('auth/me').then(setProfile).catch(()=>setProfile(null))
-  },[menu])
+    if(!menu&&!verify)api('auth/me').then(setProfile).catch(()=>setProfile(null))
+  },[menu,verify])
   useEffect(()=>{
     const listener=event=>{event.preventDefault()}
     window.addEventListener('unhandledrejection',listener)
     return()=>window.removeEventListener('unhandledrejection',listener)
   },[])
+  if(verify)return <PublicVerify code={verify}/>
   if(menu)return <PublicMenu site={menu}/>
   if(profile===undefined)return <main className="public-menu"><Brand/><LoadingShell/></main>
   if(!profile)return <Login onLogin={async data=>{const result=await api('auth/login',{data});if(result.mfa_required)return result;setProfile(await api('auth/me'))}}/>
