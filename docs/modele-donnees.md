@@ -46,7 +46,7 @@ erDiagram
 ### Organisation et sécurité
 
 - **companies** (<u>id</u>, name, legal_name, rccm, id_nat, nif, address, phone, email, mfa_required_admin, active, settings_revision, created_at)
-- **sites** (<u>id</u>, #company_id, name, allow_negative, receipt_name, receipt_address, receipt_phone, receipt_footer, paper_width, auto_print, public_menu, #default_service_id, #default_bar_id, settings_revision, pos_lock_minutes)
+- **sites** (<u>id</u>, #company_id, name, allow_negative, receipt_name, receipt_address, receipt_phone, receipt_footer, paper_width, auto_print, public_menu, #default_service_id, #default_bar_id, settings_revision, pos_lock_minutes, inventory_second_approval)
 - **users** (<u>id</u>, #company_id, email, password_hash, role, auth_version, active, display_name, totp_secret, totp_step, pin_hash, pin_failures)
 - **user_sites** (<u>user_id</u>, <u>site_id</u>, role)
 - **role_directory** (<u>company_id</u>, <u>code</u>, label, builtin)
@@ -74,9 +74,9 @@ erDiagram
 - **batches** (<u>id</u>, #warehouse_id, #product_id, lot, expires_on, qty)
 - **stock_movements** (<u>id</u>, #warehouse_id, #product_id, delta, unit_cost, reason, reference, created_at, #actor_id, note)
 - **movement_batches** (<u>movement_id</u>, <u>batch_id</u>, quantity)
-- **inventories** (<u>id</u>, #warehouse_id, #product_id, counted, expected, movement_id, status, created_at)
-- **stock_campaigns** (<u>id</u>, #warehouse_id, title, state, #created_by, created_at, posted_at)
-- **stock_campaign_lines** (<u>campaign_id</u>, <u>product_id</u>, expected, counted, revision)
+- **inventories** (<u>id</u>, #warehouse_id, #product_id, counted, expected, movement_id, status, created_at, #created_by, #approved_by)
+- **stock_campaigns** (<u>id</u>, #warehouse_id, title, state, #created_by, created_at, posted_at, double_count, #submitted_by, submitted_at, #posted_by, gain_value, loss_value)
+- **stock_campaign_lines** (<u>campaign_id</u>, <u>product_id</u>, expected, counted, revision, count1, #count1_by, count2, #count2_by, #counted_by, unit_cost, value)
 - **depot_transfers** (<u>id</u>, #site_id, #source_id, #target_id, #actor_id, reference, created_at, status, note, #shipped_by, shipped_at, #received_by, received_at, #cancelled_by, cancelled_at)
 - **depot_transfer_lines** (<u>transfer_id</u>, <u>product_id</u>, qty, shipped, received)
 - **depot_transfer_batches** (<u>id</u>, #transfer_id, #product_id, lot, expires_on, qty, unit_cost)
@@ -173,6 +173,7 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `default_bar_id` | `int(10) unsigned` | oui | `NULL` | Index | warehouses.id |
 | `settings_revision` | `int(10) unsigned` | non | `0` |  |  |
 | `pos_lock_minutes` | `tinyint(3) unsigned` | non | `0` |  |  |
+| `inventory_second_approval` | `tinyint(1)` | non | `1` |  |  |
 
 #### `users`
 
@@ -421,6 +422,8 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `movement_id` | `bigint(20) unsigned` | non |  |  |  |
 | `status` | `enum('pending','approved','stale')` | non | `pending` |  |  |
 | `created_at` | `datetime` | non | `current_timestamp()` |  |  |
+| `created_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `approved_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
 
 #### `stock_campaigns`
 
@@ -433,6 +436,12 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `created_by` | `int(10) unsigned` | non |  | Index | users.id |
 | `created_at` | `datetime` | non | `current_timestamp()` |  |  |
 | `posted_at` | `datetime` | oui | `NULL` |  |  |
+| `double_count` | `tinyint(1)` | non | `0` |  |  |
+| `submitted_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `submitted_at` | `datetime` | oui | `NULL` |  |  |
+| `posted_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `gain_value` | `decimal(16,2)` | oui | `NULL` |  |  |
+| `loss_value` | `decimal(16,2)` | oui | `NULL` |  |  |
 
 #### `stock_campaign_lines`
 
@@ -443,6 +452,13 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `expected` | `decimal(16,3)` | non |  |  |  |
 | `counted` | `decimal(16,3)` | oui | `NULL` |  |  |
 | `revision` | `bigint(20) unsigned` | non |  |  |  |
+| `count1` | `decimal(16,3)` | oui | `NULL` |  |  |
+| `count1_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `count2` | `decimal(16,3)` | oui | `NULL` |  |  |
+| `count2_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `counted_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `unit_cost` | `decimal(16,6)` | oui | `NULL` |  |  |
+| `value` | `decimal(16,2)` | oui | `NULL` |  |  |
 
 #### `depot_transfers`
 
@@ -818,7 +834,7 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | Colonne | Type | Null | Défaut | Clé | Référence |
 |---|---|---|---|---|---|
 | `entry_id` | `bigint(20) unsigned` | non |  | PK | gl_entries.id |
-| `site_id` | `int(10) unsigned` | non |  | Index | gl_accounts.site_id |
+| `site_id` | `int(10) unsigned` | non |  | Index | gl_entries.site_id |
 | `account` | `varchar(16)` | non |  | PK | gl_accounts.account |
 | `debit` | `decimal(16,2)` | non |  |  |  |
 | `credit` | `decimal(16,2)` | non |  |  |  |

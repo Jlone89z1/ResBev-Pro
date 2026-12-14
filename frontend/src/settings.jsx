@@ -120,7 +120,7 @@ export function Settings({data,mutate,can,onProfile,request,site,user,theme,setT
       text('receipt_footer','Pied de page des tickets',{optional:true,type:'textarea',max:190})],
     general:[select('default_service_id','Stock de service par défaut',options(data.warehouses.filter(w=>w.kind!=='bar')),true),
       select('default_bar_id','Bar de service par défaut',options(data.warehouses.filter(w=>w.kind==='bar')),true),
-      select('allow_negative','Autoriser le stock de service négatif',flags),select('public_menu','Activer le menu public par QR',flags),
+      select('allow_negative','Autoriser le stock de service négatif',flags),select('inventory_second_approval','Ajustement d’inventaire approuvé par un second utilisateur',flags),select('public_menu','Activer le menu public par QR',flags),
       select('pos_lock_minutes','Verrouillage automatique du poste (code PIN)',[['0','Désactivé'],['2','Après 2 min sans activité'],['5','Après 5 min'],['10','Après 10 min'],['15','Après 15 min'],['30','Après 30 min']])],
     exports:[select('paper_width','Largeur du papier',[['58','58 mm'],['80','80 mm']]),
       select('auto_print','Proposer l’impression après encaissement',flags)],

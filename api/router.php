@@ -184,6 +184,7 @@ try {
             'assets' => assetView(),
             'depot' => depotView(),
             'stock/ledger' => stockLedger(),
+            'inventory/report' => campaignReport(),
             'settings' => settingsView(),
             'fiscal' => fiscalView(),
             'maintenance' => maintenanceView(),

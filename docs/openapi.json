@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ResBev Pro API",
-    "version": "3.0.0-lot-c",
+    "version": "3.0.0-lot-d",
     "description": "Les écritures dans un site requièrent la session, le CSRF et une clé d’idempotence UUID stable par requête."
   },
   "servers": [
@@ -2868,7 +2868,7 @@
         ]
       },
       "post": {
-        "summary": "Campagnes de comptage, soumission et ajustement",
+        "summary": "Campagne d’inventaire : create (double_count), count, submit, reopen, post (approbation par un second utilisateur), cancel",
         "security": [
           {
             "session": []
@@ -4842,6 +4842,71 @@
             "name": "size",
             "in": "query",
             "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/inventory/report": {
+      "get": {
+        "summary": "Rapport d’une campagne d’inventaire soumise ou approuvée (écarts valorisés, auteurs)",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Résultat JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erreur JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Site-Id",
+            "in": "header",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
             "schema": {
               "type": "integer"
             }

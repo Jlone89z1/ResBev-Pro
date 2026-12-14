@@ -17,7 +17,7 @@ function settingsView(): array
 function settingsSave(array $data): array
 {
     need('settings');
-    $site = one('SELECT settings_revision,pos_lock_minutes FROM sites WHERE id=? FOR UPDATE',[site()]);
+    $site = one('SELECT settings_revision,pos_lock_minutes,inventory_second_approval FROM sites WHERE id=? FOR UPDATE',[site()]);
     $current = $site;
     if ((string)$site['settings_revision'] !== (string)($data['settings_revision'] ?? '')) {
         fail('Les paramètres ont changé. Rouvrez cette page pour charger la dernière version.',409);
@@ -26,12 +26,13 @@ function settingsSave(array $data): array
     $bar = empty($data['default_bar_id']) ? null : scoped('warehouses',id($data,'default_bar_id'));
     if (($service && $service['kind']==='bar') || ($bar && $bar['kind']!=='bar')) fail('Vérifiez le type des emplacements sélectionnés.');
     q('UPDATE sites SET name=?,receipt_name=?,receipt_address=?,receipt_phone=?,receipt_footer=?,paper_width=?,
-        auto_print=?,public_menu=?,allow_negative=?,default_service_id=?,default_bar_id=?,pos_lock_minutes=?,settings_revision=settings_revision+1 WHERE id=?',[
+        auto_print=?,public_menu=?,allow_negative=?,default_service_id=?,default_bar_id=?,pos_lock_minutes=?,inventory_second_approval=?,settings_revision=settings_revision+1 WHERE id=?',[
         field($data,'name'),field($data,'receipt_name',150,true),field($data,'receipt_address',190,true),
         field($data,'receipt_phone',60,true),field($data,'receipt_footer',190,true),choice($data,'paper_width',['58','80']),
         (int)choice($data,'auto_print',['0','1']),(int)choice($data,'public_menu',['0','1']),
         (int)choice($data,'allow_negative',['0','1']),$service['id'] ?? null,$bar['id'] ?? null,
-        posLockMinutes($data,(int)$current['pos_lock_minutes']),site(),
+        posLockMinutes($data,(int)$current['pos_lock_minutes']),
+        secondApproval($data,(int)$current['inventory_second_approval']),site(),
     ]);
     audit('settings.save',(string)site(),['revision'=>(int)$site['settings_revision']+1]);
     return ['saved'=>true];
@@ -46,6 +47,15 @@ function receiptProfile(array $site): array
         'footer'=>$site['receipt_footer'],
         'width'=>$site['paper_width'],
     ];
+}
+
+/** Contrôle à quatre yeux des inventaires : absent = inchangé ; accepte 0/1 en texte, nombre ou booléen. */
+function secondApproval(array $data, int $current): int
+{
+    $value = $data['inventory_second_approval'] ?? $current;
+    if (is_bool($value)) return (int)$value;
+    if (!in_array((string)$value,['0','1'],true)) fail('Champ invalide (inventory_second_approval).');
+    return (int)$value;
 }
 
 function posLockMinutes(array $data, int $current): int

@@ -68,8 +68,9 @@ def run():
     admin.call("inventory", {"action": "post", "id": cid}, status=409)
     admin.call("inventory", {"action": "reopen", "id": cid})
     assert admin.call(f"inventory?id={cid}")["lines"][0]["counted"] is None
-    admin.call("inventory", {"action": "count", "id": cid, "product_id": product, "counted": 20})
-    admin.call("inventory", {"action": "submit", "id": cid})
+    # Lot D : l'ajustement est approuvé par un autre utilisateur que celui qui a compté et soumis.
+    waiter.call("inventory", {"action": "count", "id": cid, "product_id": product, "counted": 20})
+    waiter.call("inventory", {"action": "submit", "id": cid})
     admin.call("inventory", {"action": "post", "id": cid})
     assert any(m["reference"] == f"CAMP-{cid}" for m in admin.call("stock")["movements"])
 
