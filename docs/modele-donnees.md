@@ -2,7 +2,7 @@
 
 > Document généré par `php bin/datadict.php` depuis la base `resbev_pro` le 14/12/2026. Ne pas modifier à la main : régénérer après chaque migration.
 
-62 tables, MySQL/MariaDB InnoDB, utf8mb4. Montants en `DECIMAL`, jamais en flottant. Les données métier sont rattachées à un établissement (`site_id`), chaque établissement appartient à une entreprise (`companies`). Le catalogue d’articles (`products`) est partagé par les établissements d’une même entreprise ; tarifs (`offers`), stock, ventes et comptabilité restent propres à chaque établissement.
+63 tables, MySQL/MariaDB InnoDB, utf8mb4. Montants en `DECIMAL`, jamais en flottant. Les données métier sont rattachées à un établissement (`site_id`), chaque établissement appartient à une entreprise (`companies`). Le catalogue d’articles (`products`) est partagé par les établissements d’une même entreprise ; tarifs (`offers`), stock, ventes et comptabilité restent propres à chaque établissement.
 
 ## 1. MCD simplifié (socle et flux principaux)
 
@@ -29,6 +29,8 @@ erDiagram
   orders ||--o| invoices : "facturée"
   suppliers ||--o{ purchase_orders : "reçoit"
   purchase_orders ||--|{ purchase_lines : "détaille"
+  depot_transfers ||--o{ depot_transfer_batches : "transporte"
+  users ||--o{ stock_movements : "auteur"
   products ||--o{ product_packagings : "se conditionne"
   offers ||--o{ offer_price_history : "historise"
   suppliers ||--o{ product_suppliers : "référence"
@@ -67,16 +69,17 @@ erDiagram
 
 ### Stock et dépôts
 
-- **warehouses** (<u>id</u>, #site_id, name, kind)
+- **warehouses** (<u>id</u>, #site_id, name, kind, active)
 - **stock_levels** (<u>warehouse_id</u>, <u>product_id</u>, qty, unit_cost)
 - **batches** (<u>id</u>, #warehouse_id, #product_id, lot, expires_on, qty)
-- **stock_movements** (<u>id</u>, #warehouse_id, #product_id, delta, unit_cost, reason, reference, created_at)
+- **stock_movements** (<u>id</u>, #warehouse_id, #product_id, delta, unit_cost, reason, reference, created_at, #actor_id, note)
 - **movement_batches** (<u>movement_id</u>, <u>batch_id</u>, quantity)
 - **inventories** (<u>id</u>, #warehouse_id, #product_id, counted, expected, movement_id, status, created_at)
 - **stock_campaigns** (<u>id</u>, #warehouse_id, title, state, #created_by, created_at, posted_at)
 - **stock_campaign_lines** (<u>campaign_id</u>, <u>product_id</u>, expected, counted, revision)
-- **depot_transfers** (<u>id</u>, #site_id, #source_id, #target_id, #actor_id, reference, created_at)
-- **depot_transfer_lines** (<u>transfer_id</u>, <u>product_id</u>, qty)
+- **depot_transfers** (<u>id</u>, #site_id, #source_id, #target_id, #actor_id, reference, created_at, status, note, #shipped_by, shipped_at, #received_by, received_at, #cancelled_by, cancelled_at)
+- **depot_transfer_lines** (<u>transfer_id</u>, <u>product_id</u>, qty, shipped, received)
+- **depot_transfer_batches** (<u>id</u>, #transfer_id, #product_id, lot, expires_on, qty, unit_cost)
 - **asset_items** (<u>id</u>, #site_id, code, name, category, min_qty)
 - **asset_levels** (<u>item_id</u>, <u>warehouse_id</u>, qty)
 - **asset_movements** (<u>id</u>, #site_id, #item_id, #warehouse_id, #target_id, kind, qty, delta, balance, target_balance, reference, #actor_id, created_at)
@@ -85,7 +88,7 @@ erDiagram
 
 - **suppliers** (<u>id</u>, #site_id, name, contact, lead_days, phone, email, address, nif, rccm, payment_days, currency, active)
 - **product_suppliers** (<u>supplier_id</u>, <u>product_id</u>, supplier_ref, #packaging_id, preferred, last_cost, last_cost_at)
-- **purchase_orders** (<u>id</u>, #supplier_id, #warehouse_id, status, created_at)
+- **purchase_orders** (<u>id</u>, #supplier_id, #warehouse_id, status, created_at, expected_on, note, #created_by, #approved_by, approved_at, #closed_by, closed_at, close_reason)
 - **purchase_lines** (<u>id</u>, #purchase_id, #product_id, qty, received, cost, #packaging_id, packaging_qty)
 - **purchase_receipts** (<u>id</u>, #purchase_id, #movement_id, #received_by, lot, expires_on)
 - **supplier_settlements** (<u>id</u>, #purchase_id, #entry_id, amount, paid_on, reference)
@@ -361,6 +364,7 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `site_id` | `int(10) unsigned` | non |  | Index | sites.id |
 | `name` | `varchar(120)` | non |  |  |  |
 | `kind` | `enum('depot','bar','kitchen','room','office','other')` | non | `depot` |  |  |
+| `active` | `tinyint(1)` | non | `1` |  |  |
 
 #### `stock_levels`
 
@@ -394,6 +398,8 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `reason` | `varchar(100)` | non |  |  |  |
 | `reference` | `varchar(100)` | non |  |  |  |
 | `created_at` | `datetime` | non | `current_timestamp()` |  |  |
+| `actor_id` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `note` | `varchar(190)` | non | vide |  |  |
 
 #### `movement_batches`
 
@@ -449,6 +455,14 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `actor_id` | `int(10) unsigned` | non |  | Index | users.id |
 | `reference` | `varchar(70)` | non |  |  |  |
 | `created_at` | `datetime` | non | `current_timestamp()` |  |  |
+| `status` | `enum('requested','shipped','received','cancelled')` | non | `received` |  |  |
+| `note` | `varchar(190)` | non | vide |  |  |
+| `shipped_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `shipped_at` | `datetime` | oui | `NULL` |  |  |
+| `received_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `received_at` | `datetime` | oui | `NULL` |  |  |
+| `cancelled_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `cancelled_at` | `datetime` | oui | `NULL` |  |  |
 
 #### `depot_transfer_lines`
 
@@ -457,6 +471,20 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `transfer_id` | `bigint(20) unsigned` | non |  | PK | depot_transfers.id |
 | `product_id` | `int(10) unsigned` | non |  | PK | products.id |
 | `qty` | `decimal(16,3)` | non |  |  |  |
+| `shipped` | `decimal(16,3)` | oui | `NULL` |  |  |
+| `received` | `decimal(16,3)` | oui | `NULL` |  |  |
+
+#### `depot_transfer_batches`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `id` | `bigint(20) unsigned` | non |  | PK auto |  |
+| `transfer_id` | `bigint(20) unsigned` | non |  | Index | depot_transfers.id |
+| `product_id` | `int(10) unsigned` | non |  | Index | products.id |
+| `lot` | `varchar(80)` | non |  |  |  |
+| `expires_on` | `date` | oui | `NULL` |  |  |
+| `qty` | `decimal(16,3)` | non |  |  |  |
+| `unit_cost` | `decimal(16,6)` | non |  |  |  |
 
 #### `asset_items`
 
@@ -534,8 +562,16 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `id` | `bigint(20) unsigned` | non |  | PK auto |  |
 | `supplier_id` | `int(10) unsigned` | non |  | Index | suppliers.id |
 | `warehouse_id` | `int(10) unsigned` | non |  | Index | warehouses.id |
-| `status` | `enum('draft','approved','partial','received')` | non | `draft` |  |  |
+| `status` | `enum('draft','approved','partial','received','closed','cancelled')` | non | `draft` |  |  |
 | `created_at` | `datetime` | non | `current_timestamp()` |  |  |
+| `expected_on` | `date` | oui | `NULL` |  |  |
+| `note` | `varchar(190)` | non | vide |  |  |
+| `created_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `approved_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `approved_at` | `datetime` | oui | `NULL` |  |  |
+| `closed_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `closed_at` | `datetime` | oui | `NULL` |  |  |
+| `close_reason` | `varchar(190)` | non | vide |  |  |
 
 #### `purchase_lines`
 

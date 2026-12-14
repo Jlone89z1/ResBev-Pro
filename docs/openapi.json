@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ResBev Pro API",
-    "version": "3.0.0-lot-b",
+    "version": "3.0.0-lot-c",
     "description": "Les écritures dans un site requièrent la session, le CSRF et une clé d’idempotence UUID stable par requête."
   },
   "servers": [
@@ -1591,7 +1591,7 @@
         ]
       },
       "post": {
-        "summary": "Créer, approuver ou réceptionner un bon",
+        "summary": "Bon de commande : create, approve, receive, cancel (sans réception), close (solde d’un bon partiel)",
         "security": [
           {
             "session": []
@@ -3331,7 +3331,7 @@
         ]
       },
       "post": {
-        "summary": "Transferts multiligne du dépôt vers le bar",
+        "summary": "Transfert entre emplacements : action direct (par défaut), request, ship, receive, cancel",
         "security": [
           {
             "session": []
@@ -4726,6 +4726,127 @@
             }
           }
         }
+      }
+    },
+    "/stock/ledger": {
+      "get": {
+        "summary": "Registre des mouvements de stock (filtres warehouse_id, product_id, reason, from, to, q ; pagination page, size)",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Résultat JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erreur JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Site-Id",
+            "in": "header",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false
+          },
+          {
+            "name": "warehouse_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "product_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "reason",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
       }
     }
   },

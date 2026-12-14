@@ -54,7 +54,7 @@ const routes = [
   ['catalog','Produits','book-open',Catalog,'catalog'],
   ['stock','Stock et lots','boxes-stacked',Stock,'stock'],
   ['product-history','Suivi par produit','magnifying-glass-chart',ProductHistory,['stock','reports']],
-  ['depot','Dépôt → bar','right-left',Depot,'stock'],
+  ['depot','Transferts','right-left',Depot,'stock'],
   ['assets','Matériel et bouteilles vides','chair',Assets,'stock'],
   ['inventory','Réconciliation','clipboard-check',Inventory,'stock'],
   ['purchase','Approvisionnement','truck-ramp-box',Purchase,'purchase'],

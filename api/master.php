@@ -4,7 +4,7 @@ declare(strict_types=1);
 function masterDefinitions(): array
 {
     return [
-        'warehouses'=>['stock',['name'=>'text','kind'=>['depot','bar','kitchen','room','office','other']]],
+        'warehouses'=>['stock',['name'=>'text','kind'=>['depot','bar','kitchen','room','office','other'],'active'=>['0','1']]],
         'products'=>['catalog',['name'=>'text','category'=>'text','base_unit'=>'text','station'=>['bar','kitchen'],'min_stock'=>'money','lead_days'=>'integer','active'=>['0','1']]],
         'offers'=>['catalog',['product_id'=>'id','label'=>'text','factor'=>'positive','tax_pct'=>'tax','active'=>['0','1']]],
         'customers'=>['pos',['name'=>'text','phone'=>'optional','credit_limit'=>'money']],
@@ -40,6 +40,7 @@ function master(array $d): array
             default => choice($d + ['active'=>'1','currency'=>'CDF','kind'=>$table==='warehouses'?'depot':''],$field,$type),
         };
     }
+    if ($table === 'warehouses' && $record['active'] === '0' && !empty($d['id'])) assertWarehouseCanClose(id($d,'id'));
     if ($table === 'products') {
         if (empty($d['id'])) {
             $record['sku'] = field($d,'sku',80,true) ?: 'ART-'.strtoupper(bin2hex(random_bytes(6)));

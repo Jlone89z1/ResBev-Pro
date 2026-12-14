@@ -15,6 +15,7 @@ require __DIR__.'/product_history.php';
 require __DIR__.'/suite.php';
 require __DIR__.'/maintenance.php';
 require __DIR__.'/catalogue.php';
+require __DIR__.'/logistics.php';
 
 date_default_timezone_set('Africa/Kinshasa');
 header('Cache-Control: no-store');
@@ -182,6 +183,7 @@ try {
             'accounting' => ledgerView(),
             'assets' => assetView(),
             'depot' => depotView(),
+            'stock/ledger' => stockLedger(),
             'settings' => settingsView(),
             'fiscal' => fiscalView(),
             'maintenance' => maintenanceView(),
@@ -245,7 +247,7 @@ try {
             'inventory' => campaignAction($data),
             'accounting' => ledgerAction($data),
             'assets' => assetAction($data),
-            'depot' => depotAction($data),
+            'depot' => transferAction($data),
             'settings' => settingsSave($data),
             'fiscal' => fiscalAction($data),
             'maintenance' => maintenanceAction($data),

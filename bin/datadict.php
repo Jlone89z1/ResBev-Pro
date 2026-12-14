@@ -9,7 +9,7 @@ if (PHP_SAPI !== 'cli') exit(1);
 $domains = [
     'Organisation et sécurité' => ['companies','sites','users','user_sites','role_directory','role_permissions','user_preferences','auth_sessions','auth_recovery_codes','login_limits','audit_logs'],
     'Catalogue' => ['units','products','product_packagings','offers','offer_price_history','recipe_items','promotions'],
-    'Stock et dépôts' => ['warehouses','stock_levels','batches','stock_movements','movement_batches','inventories','stock_campaigns','stock_campaign_lines','depot_transfers','depot_transfer_lines','asset_items','asset_levels','asset_movements'],
+    'Stock et dépôts' => ['warehouses','stock_levels','batches','stock_movements','movement_batches','inventories','stock_campaigns','stock_campaign_lines','depot_transfers','depot_transfer_lines','depot_transfer_batches','asset_items','asset_levels','asset_movements'],
     'Achats' => ['suppliers','product_suppliers','purchase_orders','purchase_lines','purchase_receipts','supplier_settlements'],
     'Ventes, salle et caisse' => ['customers','dining_tables','reservations','orders','order_lines','waitstaff','exchange_rates','cash_sessions','cash_balances','payments','credit_receipts','invoice_sequences','invoices'],
     'Comptabilité' => ['gl_accounts','gl_periods','gl_entries','gl_lines','fiscal_closures','expenses'],
@@ -49,7 +49,7 @@ foreach ([
     ['products','||--o{','stock_movements','mouvemente'],['warehouses','||--o{','batches','lots'],['sites','||--o{','orders','vend'],
     ['orders','||--|{','order_lines','contient'],['offers','||--o{','order_lines','vendu'],['cash_sessions','||--o{','payments','encaisse'],
     ['orders','||--o{','payments','réglée par'],['orders','||--o|','invoices','facturée'],['suppliers','||--o{','purchase_orders','reçoit'],
-    ['purchase_orders','||--|{','purchase_lines','détaille'],['products','||--o{','product_packagings','se conditionne'],['offers','||--o{','offer_price_history','historise'],['suppliers','||--o{','product_suppliers','référence'],['products','||--o{','product_suppliers','fourni par'],['sites','||--o{','audit_logs','trace'],['users','||--o{','audit_logs','auteur'],
+    ['purchase_orders','||--|{','purchase_lines','détaille'],['depot_transfers','||--o{','depot_transfer_batches','transporte'],['users','||--o{','stock_movements','auteur'],['products','||--o{','product_packagings','se conditionne'],['offers','||--o{','offer_price_history','historise'],['suppliers','||--o{','product_suppliers','référence'],['products','||--o{','product_suppliers','fourni par'],['sites','||--o{','audit_logs','trace'],['users','||--o{','audit_logs','auteur'],
     ['sites','||--o{','gl_entries','comptabilise'],['gl_entries','||--|{','gl_lines','équilibre'],
 ] as [$a,$card,$b,$label]) $out[] = "  $a $card $b : \"$label\"";
 $out[] = '```';

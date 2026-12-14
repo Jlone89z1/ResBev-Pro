@@ -9,7 +9,7 @@ const OPERATIONAL_TABLES = [
     'purchase_orders','purchase_lines','inventories','stock_campaigns','stock_campaign_lines',
     'reservations','orders','order_lines','cash_sessions','cash_balances','payments','invoices',
     'credit_receipts','expenses','shifts','operations','gl_periods','gl_entries','gl_lines',
-    'supplier_settlements','asset_levels','asset_movements','depot_transfers','depot_transfer_lines',
+    'supplier_settlements','asset_levels','asset_movements','depot_transfers','depot_transfer_lines','depot_transfer_batches',
     'purchase_receipts','fiscal_closures',
 ];
 
@@ -185,7 +185,10 @@ function maintenanceAction(array $data): array
     $snapshot = $action==='restore' ? maintenanceRead($data) : null;
     $safety = maintenanceSnapshot('avant-'.$action);
     q('UPDATE gl_entries SET reversed_id=NULL WHERE reversed_id IS NOT NULL');
+    // Le registre des mouvements refuse toute suppression hors maintenance (déclencheur 3.0-stock).
+    q('SET @resbev_maintenance=1');
     foreach (array_reverse(OPERATIONAL_TABLES) as $table) q('DELETE FROM '.$table);
+    q('SET @resbev_maintenance=0');
     q('UPDATE customers SET balance=0,points=0');
     if ($snapshot !== null) {
         foreach ($snapshot['tables'] as $table=>$records) {

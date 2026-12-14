@@ -7,6 +7,20 @@ function stockLock(int $warehouse, int $product): array
     return one('SELECT * FROM stock_levels WHERE warehouse_id=? AND product_id=? FOR UPDATE', [$warehouse,$product]);
 }
 
+/** Auteur du mouvement : l'utilisateur de la requête, ou null en ligne de commande. */
+function movementActor(): ?int
+{
+    return isset($GLOBALS['context']['user']) ? (int)$GLOBALS['context']['user'] : null;
+}
+
+/** Note facultative jointe aux prochains mouvements de la requête (motif d'écart, d'annulation…). */
+function movementNote(?string $note = null): string
+{
+    static $current = '';
+    if ($note !== null) $current = mb_substr($note,0,190);
+    return $current;
+}
+
 function stockChange(
     int $warehouse, int $product, float $delta, string $reason, string $reference,
     ?float $cost = null, ?string $lot = null, ?string $expires = null, bool $negative = false, bool $excludeExpired = false
@@ -51,8 +65,8 @@ function stockChange(
         }
     }
     q('UPDATE stock_levels SET qty=?,unit_cost=? WHERE warehouse_id=? AND product_id=?', [$next,$unitCost,$warehouse,$product]);
-    $movement = insert('INSERT INTO stock_movements(warehouse_id,product_id,delta,unit_cost,reason,reference) VALUES(?,?,?,?,?,?)', [
-        $warehouse,$product,$delta,$cost ?? $unitCost,$reason,$reference,
+    $movement = insert('INSERT INTO stock_movements(warehouse_id,product_id,delta,unit_cost,reason,reference,actor_id,note) VALUES(?,?,?,?,?,?,?,?)', [
+        $warehouse,$product,$delta,$cost ?? $unitCost,$reason,$reference,movementActor(),movementNote(),
     ]);
     foreach ($allocations as $batch) {
         q('INSERT INTO movement_batches VALUES(?,?,?)', [$movement,$batch['id'],$batch['qty']]);
@@ -75,7 +89,7 @@ function stockAction(array $d): array
 {
     need('stock');
     $warehouse = id($d,'warehouse_id');
-    scoped('warehouses',$warehouse);
+    activeWarehouse($warehouse);
     $product = id($d,'product_id');
     product($product);
     $type = choice($d,'type',['receipt','loss','transfer','count','return','internal']);
@@ -92,7 +106,7 @@ function stockAction(array $d): array
     }
     if ($type === 'transfer') {
         $target = id($d,'target_id');
-        scoped('warehouses',$target);
+        activeWarehouse($target);
         if ($target === $warehouse) fail('Choisir un dépôt différent.');
         transferStock($warehouse,$target,$product,$qty,$reference);
     } elseif ($type === 'receipt') {
@@ -131,12 +145,15 @@ function validateCount(array $d): array
 function purchase(array $d): array
 {
     need('purchase');
-    $action = choice($d,'action',['create','approve','receive']);
+    $action = choice($d,'action',['create','approve','receive','cancel','close']);
     $receipt = null;
     if ($action === 'create') {
         $supplier = scoped('suppliers',id($d,'supplier_id'));
-        $warehouse = scoped('warehouses',id($d,'warehouse_id'));
-        $purchase = insert('INSERT INTO purchase_orders(supplier_id,warehouse_id) VALUES(?,?)',[$supplier['id'],$warehouse['id']]);
+        if (array_key_exists('active',$supplier) && !(int)$supplier['active']) fail('Ce fournisseur est inactif.',409);
+        $warehouse = activeWarehouse(id($d,'warehouse_id'));
+        $purchase = insert('INSERT INTO purchase_orders(supplier_id,warehouse_id,expected_on,note,created_by) VALUES(?,?,?,?,?)',[
+            $supplier['id'],$warehouse['id'],dateField($d,'expected_on',true),field($d,'note',190,true),actor(),
+        ]);
         foreach (items($d,'lines') as $line) {
             $product = product(id($line,'product_id'));
             $amount = purchaseLineQuantity($line,$product);
@@ -150,7 +167,9 @@ function purchase(array $d): array
         if ($action === 'approve') {
             need('stock.validate');
             if ($order['status'] !== 'draft') fail('Ce bon a déjà été traité.',409);
-            q("UPDATE purchase_orders SET status='approved' WHERE id=?",[$purchase]);
+            q("UPDATE purchase_orders SET status='approved',approved_by=?,approved_at=NOW() WHERE id=?",[actor(),$purchase]);
+        } elseif ($action === 'cancel' || $action === 'close') {
+            purchaseClose($order,$action,$d);
         } else {
             if (!in_array($order['status'],['approved','partial'],true)) fail('Le bon doit être approuvé et encore ouvert.',409);
             $line = one('SELECT * FROM purchase_lines WHERE purchase_id=? AND id=? FOR UPDATE',[$purchase,id($d,'line_id')]);

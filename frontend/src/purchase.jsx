@@ -11,12 +11,15 @@ export function Purchase({data,mutate,request,can}) {
     catch(e){setPrintError(e.message)}
   }
   const [lines,setLines]=useState([])
+  const [closing,setClosing]=useState(null)
+  const warehouses=data.warehouses.filter(w=>Number(w.active??1))
+  const suppliers=data.suppliers.filter(s=>Number(s.active??1))
   return <Grid>
     <div className="metrics wide">
-      <Summary label="Bons en cours" value={data.orders.filter(o=>!['received','cancelled'].includes(o.status)).length} caption="Sur les bons affichés"/>
+      <Summary label="Bons en cours" value={data.orders.filter(o=>['draft','approved','partial'].includes(o.status)).length} caption="Sur les bons affichés"/>
       <Summary label="Fournisseurs" value={data.suppliers.length} caption="Établissement sélectionné"/>
       <Summary label="Réceptions" value={data.receipts.length} caption="Réceptions récentes"/>
-      <Summary label="Bons terminés" value={data.orders.filter(o=>o.status==='received').length} caption="Sur les bons affichés"/>
+      <Summary label="Bons terminés" value={data.orders.filter(o=>['received','closed'].includes(o.status)).length} caption="Sur les bons affichés"/>
     </div>
     <Records title="Fournisseurs" table="suppliers" wide data={data.suppliers} columns={['name','contact','phone','nif','lead_days','payment_days','currency','active']} mutate={mutate}/>
     <Panel title="Articles par fournisseur" wide>
@@ -37,11 +40,19 @@ export function Purchase({data,mutate,request,can}) {
       }}/>
       {!!lines.length&&<><DataTable data={lines.map(x=>({...x,name:data.products.find(p=>String(p.id)===x.product_id)?.name}))}
         columns={['name','entered','qty','cost']} actions={r=><Button onClick={()=>setLines(lines.filter(l=>l.product_id!==r.product_id))}>Retirer</Button>}/>
-        <Form fields={[select('supplier_id','Fournisseur',options(data.suppliers)),select('warehouse_id','Dépôt',options(data.warehouses))]}
+        <Form fields={[select('supplier_id','Fournisseur',options(suppliers)),select('warehouse_id','Dépôt',options(warehouses)),date('expected_on','Livraison prévue',true),text('note','Note',{optional:true})]}
           button="Créer le bon" submit={async d=>{await mutate('purchase',{...d,action:'create',lines:lines.map(({entered,...line})=>line)});setLines([])}}/></>}
     </Panel>
-    <Panel title="Bons de commande" wide><DataTable data={data.orders} columns={['id','supplier','warehouse','status','created_at']}
-      actions={can('stock.validate')?r=>r.status==='draft'&&<Button onClick={()=>mutate('purchase',{id:r.id,action:'approve'})}>Approuver</Button>:null}/></Panel>
+    <Panel title="Bons de commande" wide><DataTable data={data.orders} columns={['id','supplier','warehouse','status','expected_on','created_at','note','close_reason']}
+      actions={can('stock.validate')?r=><>
+        {r.status==='draft'&&<Button onClick={()=>mutate('purchase',{id:r.id,action:'approve'})}>Approuver</Button>}
+        {['draft','approved'].includes(r.status)&&<Button onClick={()=>setClosing({id:r.id,action:'cancel'})}>Annuler</Button>}
+        {r.status==='partial'&&<Button onClick={()=>setClosing({id:r.id,action:'close'})}>Solder</Button>}
+      </>:null}/>
+      {closing&&<Form key={closing.id+closing.action} fields={[text('reason',closing.action==='cancel'?'Motif de l’annulation du bon BC-'+closing.id:'Motif du solde du bon BC-'+closing.id+' (le reliquat ne sera pas livré)')]}
+        button={closing.action==='cancel'?'Annuler le bon':'Solder le bon'} submit={async d=>{await mutate('purchase',{...d,...closing});setClosing(null)}}>
+        <Button onClick={()=>setClosing(null)}>Fermer</Button></Form>}
+    </Panel>
     <Panel title="Réception de marchandise" wide>
       <Form fields={[select('line_id','Ligne à réceptionner',options(data.lines,r=>'BC-'+r.purchase_id+' · '+r.name+' · reste '+(r.qty-r.received))),
         num('qty','Quantité reçue','',0.001,0.001),text('lot','Numéro de lot',{optional:true}),date('expires_on','Péremption',true)]}
