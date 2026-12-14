@@ -15,7 +15,8 @@ transaction(function () use ($site) {
         ['DEMO-BIERE','Bière blonde','Boissons','bouteille','bar',10,'Bouteille',1,3.50,1.10,9],
     ] as [$sku,$name,$category,$unit,$station,$min,$label,$factor,$price,$cost,$quantity]) {
         $product = insert('INSERT INTO products(company_id,sku,name,category,base_unit,station,min_stock) VALUES(?,?,?,?,?,?,?)',[$company,$sku,$name,$category,$unit,$station,$min]);
-        q('INSERT INTO offers(site_id,product_id,label,factor,price) VALUES(?,?,?,?,?)',[$site,$product,$label,$factor,$price]);
+        $offer = insert('INSERT INTO offers(site_id,product_id,label,factor,price) VALUES(?,?,?,?,?)',[$site,$product,$label,$factor,$price]);
+        q('INSERT INTO offer_price_history(offer_id,price,price_cdf,tax_pct,active) SELECT id,price,price_cdf,tax_pct,active FROM offers WHERE id=?',[$offer]);
         stockChange($warehouse,$product,$quantity,'receipt','DEMO-'.$sku,$cost,'LOT-'.$sku,(new DateTimeImmutable('+18 days'))->format('Y-m-d'));
     }
     foreach (['T01','T02','T03','T04'] as $name) q("INSERT INTO dining_tables(site_id,room,name,seats) VALUES(?,'Salle principale',?,4)",[$site,$name]);

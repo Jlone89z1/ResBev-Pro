@@ -120,6 +120,7 @@ function screen(string $route): array
             return compact('totals','daily','alerts','expiring','stock','pending','monthly','categories','outages','expenses','recent','notices');
         })(),
         'catalog' => ['products'=>rows('SELECT * FROM products WHERE company_id=? ORDER BY name',[company()]),'offers'=>menu(true),
+            'units'=>companyUnits(),'packagings'=>companyPackagings(),
             'catalog_stock'=>context()['role']==='admin'||in_array('stock',context()['permissions'],true)
                 ? rows('SELECT l.product_id,SUM(l.qty) AS qty FROM stock_levels l JOIN warehouses w ON w.id=l.warehouse_id WHERE w.site_id=? GROUP BY l.product_id',$site)
                 : [],
@@ -130,7 +131,7 @@ function screen(string $route): array
             'movements'=>rows('SELECT m.*,p.name,w.name AS warehouse FROM stock_movements m JOIN warehouses w ON w.id=m.warehouse_id JOIN products p ON p.id=m.product_id WHERE w.site_id=? ORDER BY m.id DESC LIMIT 200',$site),
             'counts'=>rows('SELECT i.id,i.counted,i.status,p.name,w.name AS warehouse FROM inventories i JOIN warehouses w ON w.id=i.warehouse_id JOIN products p ON p.id=i.product_id WHERE w.site_id=? ORDER BY i.id DESC LIMIT 100',$site),
             'batches'=>rows('SELECT b.*,p.name,w.name AS warehouse FROM batches b JOIN warehouses w ON w.id=b.warehouse_id JOIN products p ON p.id=b.product_id WHERE w.site_id=? AND b.qty>0 ORDER BY b.expires_on IS NULL,b.expires_on LIMIT 300',$site)],
-        'purchase' => ['receipts'=>purchaseReceiptRows(),'suppliers'=>rows('SELECT * FROM suppliers WHERE site_id=? ORDER BY name',$site),
+        'purchase' => ['receipts'=>purchaseReceiptRows(),'packagings'=>companyPackagings(),'supplier_products'=>supplierProducts(),'suppliers'=>rows('SELECT * FROM suppliers WHERE site_id=? ORDER BY name',$site),
             'warehouses'=>rows('SELECT * FROM warehouses WHERE site_id=? ORDER BY name',$site),'products'=>rows('SELECT id,name,base_unit FROM products WHERE active=1 AND company_id=? ORDER BY name',[company()]),
             'orders'=>rows('SELECT b.*,s.name AS supplier,w.name AS warehouse FROM purchase_orders b JOIN suppliers s ON s.id=b.supplier_id JOIN warehouses w ON w.id=b.warehouse_id WHERE w.site_id=? ORDER BY b.id DESC LIMIT 150',$site),
             'lines'=>rows("SELECT l.*,p.name FROM purchase_lines l JOIN purchase_orders b ON b.id=l.purchase_id JOIN warehouses w ON w.id=b.warehouse_id JOIN products p ON p.id=l.product_id WHERE w.site_id=? AND b.status IN ('approved','partial') AND l.received<l.qty ORDER BY l.id LIMIT 300",$site)],

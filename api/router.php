@@ -14,6 +14,7 @@ require __DIR__.'/waitstaff.php';
 require __DIR__.'/product_history.php';
 require __DIR__.'/suite.php';
 require __DIR__.'/maintenance.php';
+require __DIR__.'/catalogue.php';
 
 date_default_timezone_set('Africa/Kinshasa');
 header('Cache-Control: no-store');
@@ -174,6 +175,8 @@ try {
             'invoices' => (function () { need('cash'); return ['invoices'=>screen('cash')['invoices']]; })(),
             'users','roles' => (function () { need('admin'); return screen('admin'); })(),
             'audit' => auditView(),
+            'catalog/prices' => priceHistory(),
+            'catalog/lookup' => lookupCode(),
             'company' => companyView(),
             'exports' => (function () { need('catalog'); return ['products'=>screen('catalog')['products']]; })(),
             'accounting' => ledgerView(),
@@ -214,6 +217,8 @@ try {
         $result = match ($route) {
             'master' => master($data),
             'catalog/import-kinshasa' => importKinshasaDrinks(),
+            'catalog/manage' => catalogManage($data),
+            'catalog/import' => catalogImport($data),
             'recipe' => recipe($data),
             'promotion' => promotion($data),
             'stock/movements' => stockAction($data),

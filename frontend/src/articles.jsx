@@ -25,7 +25,7 @@ export function ProductLabel({article,close}) {
   </section>
 }
 
-export function Articles({products,offers,stock=[],mutate,can}) {
+export function Articles({products,offers,stock=[],units=[],packagings=[],mutate,can}) {
   const [editing,setEditing]=useState(null)
   const [creating,setCreating]=useState(false)
   const [importing,setImporting]=useState(false)
@@ -52,9 +52,11 @@ export function Articles({products,offers,stock=[],mutate,can}) {
     activeOffers.set(offer.product_id,prices)
   }
   const categories=[...new Set(products.map(row=>row.category))].sort((a,b)=>a.localeCompare(b,'fr'))
+  const packagingCodes=new Map()
+  for(const k of packagings)if(k.barcode)packagingCodes.set(k.product_id,[...(packagingCodes.get(k.product_id)||[]),k.barcode])
   const results=products.map(row=>({...row,internal_barcode:'RB-'+row.id})).filter(row=>
     (!status||String(Number(row.active))===status)&&(!category||row.category===category)&&
-    [row.name,row.brand,row.category,row.sku,row.supplier_barcode,row.internal_barcode].some(value=>normalize(value).includes(normalize(settledQuery.trim()))))
+    [row.name,row.brand,row.category,row.sku,row.supplier_barcode,row.internal_barcode,...(packagingCodes.get(row.id)||[])].some(value=>normalize(value).includes(normalize(settledQuery.trim()))))
     .map(row=>{
       const prices=Number(row.active)?activeOffers.get(row.id)||[]:[]
       const min=prices.length?Math.min(...prices):null
@@ -69,10 +71,14 @@ export function Articles({products,offers,stock=[],mutate,can}) {
       text('description','Description',{optional:true,type:'textarea',max:500}),
     ]},
     {title:'Gestion du stock',layout:'article-stock',fields:[
-      text('base_unit','Unité de stock',{value:'bouteille'}),
+      units.length?{...select('base_unit','Unité de stock',units.map(u=>[u.code,u.label+' ('+u.code+')'])),value:'bouteille'}:text('base_unit','Unité de stock',{value:'bouteille'}),
       select('station','Poste de préparation',[['bar','Bar'],['kitchen','Cuisine']]),
       num('min_stock','Stock minimum',0,'0.001'),num('lead_days','Délai (jours)',3,1,1),
       {...select('active','Statut',noYes),value:'1'},
+    ]},
+    {title:'Caractéristiques',layout:'article-stock',fields:[
+      {...num('volume_ml','Contenance (ml)','',1,1),optional:true},{...num('abv_pct','Degré d’alcool (%)','',0.1,0),optional:true},
+      {...select('tracks_expiry','Péremption obligatoire à la réception',[['0','Non'],['1','Oui']]),value:'0'},
     ]},
   ]
   if (!editing) sections.push({
@@ -106,7 +112,7 @@ export function Articles({products,offers,stock=[],mutate,can}) {
     {(creating||editing)&&<>
     <Panel title={editing?'Modifier l’article':'Créer un article'} wide>
       <p className="article-help">{editing?'Code interne : '+editing.sku+' · Étiquette : '+editing.internal_barcode:'Le code interne et l’étiquette sont générés à l’enregistrement.'}</p>
-      <Form key={editing?.id||'new'} sections={sections} initial={editing||{}} button={editing?'Enregistrer les modifications':'Créer l’article'} submit={async d=>{
+      <Form key={editing?.id||'new'} sections={sections} initial={editing?{...editing,tracks_expiry:String(Number(editing.tracks_expiry??0)),volume_ml:editing.volume_ml??'',abv_pct:editing.abv_pct??''}:{}} button={editing?'Enregistrer les modifications':'Créer l’article'} submit={async d=>{
         await mutate('master',{...d,table:'products',id:editing?.id})
         setEditing(null)
         setCreating(false)

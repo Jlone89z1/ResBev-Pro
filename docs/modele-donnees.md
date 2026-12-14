@@ -1,8 +1,8 @@
 # Modèle de données ResBev Pro ERP V3.0
 
-> Document généré par `php bin/datadict.php` depuis la base `resbev_pro` le 12/12/2026. Ne pas modifier à la main : régénérer après chaque migration.
+> Document généré par `php bin/datadict.php` depuis la base `resbev_pro` le 14/12/2026. Ne pas modifier à la main : régénérer après chaque migration.
 
-58 tables, MySQL/MariaDB InnoDB, utf8mb4. Montants en `DECIMAL`, jamais en flottant. Les données métier sont rattachées à un établissement (`site_id`), chaque établissement appartient à une entreprise (`companies`). Le catalogue d’articles (`products`) est partagé par les établissements d’une même entreprise ; tarifs (`offers`), stock, ventes et comptabilité restent propres à chaque établissement.
+62 tables, MySQL/MariaDB InnoDB, utf8mb4. Montants en `DECIMAL`, jamais en flottant. Les données métier sont rattachées à un établissement (`site_id`), chaque établissement appartient à une entreprise (`companies`). Le catalogue d’articles (`products`) est partagé par les établissements d’une même entreprise ; tarifs (`offers`), stock, ventes et comptabilité restent propres à chaque établissement.
 
 ## 1. MCD simplifié (socle et flux principaux)
 
@@ -29,6 +29,10 @@ erDiagram
   orders ||--o| invoices : "facturée"
   suppliers ||--o{ purchase_orders : "reçoit"
   purchase_orders ||--|{ purchase_lines : "détaille"
+  products ||--o{ product_packagings : "se conditionne"
+  offers ||--o{ offer_price_history : "historise"
+  suppliers ||--o{ product_suppliers : "référence"
+  products ||--o{ product_suppliers : "fourni par"
   sites ||--o{ audit_logs : "trace"
   users ||--o{ audit_logs : "auteur"
   sites ||--o{ gl_entries : "comptabilise"
@@ -53,8 +57,11 @@ erDiagram
 
 ### Catalogue
 
-- **products** (<u>id</u>, #company_id, sku, name, category, base_unit, station, min_stock, lead_days, active, supplier_barcode, brand, description)
+- **units** (<u>company_id</u>, <u>code</u>, label, kind)
+- **products** (<u>id</u>, #company_id, sku, name, category, base_unit, station, min_stock, lead_days, active, supplier_barcode, brand, description, volume_ml, abv_pct, tracks_expiry)
+- **product_packagings** (<u>id</u>, #product_id, label, factor, barcode, for_purchase, active)
 - **offers** (<u>id</u>, #site_id, #product_id, label, factor, price, tax_pct, active, price_cdf)
+- **offer_price_history** (<u>id</u>, #offer_id, price, price_cdf, tax_pct, active, #changed_by, changed_at)
 - **recipe_items** (<u>product_id</u>, <u>ingredient_id</u>, quantity)
 - **promotions** (<u>id</u>, #offer_id, price, starts_at, ends_at, price_cdf)
 
@@ -76,9 +83,10 @@ erDiagram
 
 ### Achats
 
-- **suppliers** (<u>id</u>, #site_id, name, contact, lead_days)
+- **suppliers** (<u>id</u>, #site_id, name, contact, lead_days, phone, email, address, nif, rccm, payment_days, currency, active)
+- **product_suppliers** (<u>supplier_id</u>, <u>product_id</u>, supplier_ref, #packaging_id, preferred, last_cost, last_cost_at)
 - **purchase_orders** (<u>id</u>, #supplier_id, #warehouse_id, status, created_at)
-- **purchase_lines** (<u>id</u>, #purchase_id, #product_id, qty, received, cost)
+- **purchase_lines** (<u>id</u>, #purchase_id, #product_id, qty, received, cost, #packaging_id, packaging_qty)
 - **purchase_receipts** (<u>id</u>, #purchase_id, #movement_id, #received_by, lot, expires_on)
 - **supplier_settlements** (<u>id</u>, #purchase_id, #entry_id, amount, paid_on, reference)
 
@@ -255,6 +263,15 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 
 ### Catalogue
 
+#### `units`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `company_id` | `int(10) unsigned` | non |  | PK | companies.id |
+| `code` | `varchar(30)` | non |  | PK |  |
+| `label` | `varchar(60)` | non |  |  |  |
+| `kind` | `enum('count','volume','weight')` | non | `count` |  |  |
+
 #### `products`
 
 | Colonne | Type | Null | Défaut | Clé | Référence |
@@ -272,6 +289,21 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `supplier_barcode` | `varchar(64)` | oui | `NULL` |  |  |
 | `brand` | `varchar(100)` | non | vide |  |  |
 | `description` | `varchar(500)` | non | vide |  |  |
+| `volume_ml` | `int(10) unsigned` | oui | `NULL` |  |  |
+| `abv_pct` | `decimal(5,2)` | oui | `NULL` |  |  |
+| `tracks_expiry` | `tinyint(1)` | non | `0` |  |  |
+
+#### `product_packagings`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `id` | `int(10) unsigned` | non |  | PK auto |  |
+| `product_id` | `int(10) unsigned` | non |  | Index | products.id |
+| `label` | `varchar(60)` | non |  |  |  |
+| `factor` | `decimal(16,3)` | non |  |  |  |
+| `barcode` | `varchar(64)` | oui | `NULL` | Index |  |
+| `for_purchase` | `tinyint(1)` | non | `1` |  |  |
+| `active` | `tinyint(1)` | non | `1` |  |  |
 
 #### `offers`
 
@@ -286,6 +318,19 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `tax_pct` | `decimal(6,2)` | non | `0.00` |  |  |
 | `active` | `tinyint(1)` | non | `1` |  |  |
 | `price_cdf` | `decimal(16,2)` | oui | `NULL` |  |  |
+
+#### `offer_price_history`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `id` | `bigint(20) unsigned` | non |  | PK auto |  |
+| `offer_id` | `int(10) unsigned` | non |  | Index | offers.id |
+| `price` | `decimal(14,2)` | non |  |  |  |
+| `price_cdf` | `decimal(16,2)` | oui | `NULL` |  |  |
+| `tax_pct` | `decimal(6,2)` | non |  |  |  |
+| `active` | `tinyint(1)` | non |  |  |  |
+| `changed_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `changed_at` | `datetime` | non | `current_timestamp()` |  |  |
 
 #### `recipe_items`
 
@@ -461,6 +506,26 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `name` | `varchar(150)` | non |  |  |  |
 | `contact` | `varchar(190)` | non |  |  |  |
 | `lead_days` | `int(11)` | non | `3` |  |  |
+| `phone` | `varchar(60)` | non | vide |  |  |
+| `email` | `varchar(190)` | non | vide |  |  |
+| `address` | `varchar(190)` | non | vide |  |  |
+| `nif` | `varchar(60)` | non | vide |  |  |
+| `rccm` | `varchar(60)` | non | vide |  |  |
+| `payment_days` | `int(10) unsigned` | non | `0` |  |  |
+| `currency` | `enum('CDF','USD')` | non | `CDF` |  |  |
+| `active` | `tinyint(1)` | non | `1` |  |  |
+
+#### `product_suppliers`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `supplier_id` | `int(10) unsigned` | non |  | PK | suppliers.id |
+| `product_id` | `int(10) unsigned` | non |  | PK | products.id |
+| `supplier_ref` | `varchar(80)` | non | vide |  |  |
+| `packaging_id` | `int(10) unsigned` | oui | `NULL` | Index | product_packagings.id |
+| `preferred` | `tinyint(1)` | non | `0` |  |  |
+| `last_cost` | `decimal(16,6)` | oui | `NULL` |  |  |
+| `last_cost_at` | `datetime` | oui | `NULL` |  |  |
 
 #### `purchase_orders`
 
@@ -482,6 +547,8 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `qty` | `decimal(16,3)` | non |  |  |  |
 | `received` | `decimal(16,3)` | non | `0.000` |  |  |
 | `cost` | `decimal(16,6)` | non |  |  |  |
+| `packaging_id` | `int(10) unsigned` | oui | `NULL` | Index | product_packagings.id |
+| `packaging_qty` | `decimal(16,3)` | oui | `NULL` |  |  |
 
 #### `purchase_receipts`
 

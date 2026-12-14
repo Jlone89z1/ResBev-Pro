@@ -9,7 +9,9 @@ export const operationKinds=[['delivery','Livraison'],['event','Événement / tr
 const views = {
   customers:[text('name','Nom'),text('phone','Téléphone',{optional:true}),num('credit_limit','Plafond crédit USD',0)],
   dining_tables:[text('room','Salle',{value:'Salle principale'}),text('name','Nom de la table'),num('seats','Places',4,1,1)],
-  suppliers:[text('name','Nom'),text('contact','Coordonnées',{optional:true}),num('lead_days','Délai (jours)',3,1,1)],
+  suppliers:[text('name','Nom'),text('contact','Interlocuteur',{optional:true}),text('phone','Téléphone',{optional:true}),text('email','E-mail',{optional:true,type:'email'}),
+    text('address','Adresse',{optional:true}),text('nif','NIF',{optional:true}),text('rccm','RCCM',{optional:true}),num('lead_days','Délai de livraison (jours)',3,1,1),
+    num('payment_days','Délai de paiement (jours)',0,1,0),{...select('currency','Devise de facturation',[['CDF','CDF'],['USD','USD']]),value:'CDF'},{...select('active','Actif',[['1','Oui'],['0','Non']]),value:'1'}],
   expenses:[text('label','Libellé'),text('category','Catégorie'),num('amount','Montant USD'),{...date('incurred_on','Date'),value:isoDay()}],
   employees:[text('name','Nom'),text('position','Poste'),text('contract','Contrat')],
   operations:[select('kind','Type',operationKinds),text('label','Libellé'),text('detail','Détails'),select('status','Statut',states),date('due_on','Échéance',true)],

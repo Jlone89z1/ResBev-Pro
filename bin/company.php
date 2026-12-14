@@ -19,6 +19,7 @@ $company = transaction(function () use ($name,$email,$siteName,$password) {
     q('INSERT INTO role_directory(company_id,code,label,builtin) SELECT ?,code,label,builtin FROM role_directory WHERE company_id=1 AND builtin=1',[$company]);
     q('INSERT INTO role_permissions(company_id,role,permission) SELECT ?,p.role,p.permission FROM role_permissions p
         JOIN role_directory r ON r.company_id=1 AND r.code=p.role AND r.builtin=1 WHERE p.company_id=1',[$company]);
+    q('INSERT INTO units(company_id,code,label,kind) SELECT ?,code,label,kind FROM units WHERE company_id=1',[$company]);
     q("INSERT INTO users(company_id,email,password_hash,role) VALUES(?,?,?,'admin')",[$company,$email,password_hash($password,PASSWORD_DEFAULT)]);
     $site = insert('INSERT INTO sites(company_id,name) VALUES(?,?)',[$company,$siteName]);
     q("INSERT INTO warehouses(site_id,name) VALUES(?,'Dépôt principal')",[$site]);

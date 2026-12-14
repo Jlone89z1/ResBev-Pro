@@ -17,6 +17,7 @@ export const labels = {
   incurred_on:'Date',expected:'Attendu',difference:'Écart',opening:'Ouverture',closed_at:'Clôture',session_id:'Session',
   order_id:'Commande',table_name:'Table',product:'Produit',ingredient:'Ingrédient',role:'Rôle',active:'Actif',
   action:'Action',entity:'Objet',payload:'Détails',permission:'Permission',due_on:'Échéance',cancellations:'Annulations',
+  conversion:'Conversion',barcode:'Code-barres',product_id:'Article',supplier_ref:'Réf. fournisseur',packaging:'Conditionnement',last_cost:'Dernier coût',last_cost_at:'Reçu le',preferred:'Préféré',payment_days:'Paiement (j)',lead_days:'Livraison (j)',contact:'Interlocuteur',nif:'NIF',changed_at:'Modifié le',line:'Ligne',status_label:'Résultat',message:'Détail',entered:'Saisie',packaging_qty:'Nb cond.',volume_ml:'Contenance (ml)',abv_pct:'Degré %',
   site_role:'Rôle sur ce site',pin:'PIN',pos_lock_minutes:'Verrouillage auto',email:'E-mail',ip:'Adresse IP',
 }
 const statusTones = {
