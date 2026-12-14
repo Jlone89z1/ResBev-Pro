@@ -44,7 +44,7 @@ def run():
 
     # Tests earlier in the suite leave a cashier open.
     if any(row.get("closed_at") is None for row in operator.call("cash")["sessions"]):
-        operator.call("cash", {"action": "close", "usd": 0, "cdf": 0, "eur": 0})
+        operator.call("cash", {"action": "close", "usd": 0, "cdf": 0, "eur": 0, "note": "Clôture de fin de recette"})
     before = operator.call("pos")["orders"]
     assert before
     backup = operator.call("maintenance", {"action": "backup", "confirmation": "SAUVEGARDER",

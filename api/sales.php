@@ -89,8 +89,8 @@ function orderCreate(array $d): array
     $base = (int)round($totalCdf/$rate);
     if ($base<1 || $base>99999999999999 || $totalCdf>9999999999999999 || $totalCdf>120000000000000) fail('Total hors limites pour cet encaissement CDF.');
     $waiter = staffForOrder($d);
-    $order = insert('INSERT INTO orders(site_id,warehouse_id,user_id,customer_id,table_id,channel,total,total_cdf,cdf_rate,bar_warehouse_id,waiter_id,waiter_name) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)',[
-        site(),$warehouse['id'],actor(),$customer,$table,$channel,decimalCents($base),decimalCents($totalCdf),$rate,$bar['id'] ?? null,$waiter['id'] ?? null,$waiter['name'] ?? null,
+    $order = insert('INSERT INTO orders(site_id,warehouse_id,user_id,customer_id,table_id,channel,total,total_cdf,cdf_rate,bar_warehouse_id,waiter_id,waiter_name,business_day) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)',[
+        site(),$warehouse['id'],actor(),$customer,$table,$channel,decimalCents($base),decimalCents($totalCdf),$rate,$bar['id'] ?? null,$waiter['id'] ?? null,$waiter['name'] ?? null,businessDay(),
     ]);
     $setting = one('SELECT allow_negative FROM sites WHERE id=?',[site()]);
     ksort($stock);
@@ -125,18 +125,7 @@ function cancelOrder(array $d): array
     if (q("SELECT id FROM order_lines WHERE order_id=? AND state<>'new' LIMIT 1",[$order['id']])->fetch()) {
         fail('La préparation a commencé. Appliquez le circuit de correction manuelle.',409);
     }
-    $movements = rows("SELECT * FROM stock_movements WHERE warehouse_id IN (?,?) AND reference=? AND reason='sale' ORDER BY warehouse_id,product_id",[$order['warehouse_id'],$order['bar_warehouse_id'] ?? $order['warehouse_id'],'CMD-'.$order['id']]);
-    foreach ($movements as $movement) {
-        $warehouse = (int)$movement['warehouse_id'];
-        $product = (int)$movement['product_id'];
-        $restored = 0;
-        foreach (rows('SELECT b.lot,b.expires_on,m.quantity FROM movement_batches m JOIN batches b ON b.id=m.batch_id WHERE m.movement_id=? ORDER BY b.id',[$movement['id']]) as $batch) {
-            stockChange($warehouse,$product,(float)$batch['quantity'],'cancel','CMD-'.$order['id'],(float)$movement['unit_cost'],$batch['lot'],$batch['expires_on']);
-            $restored += (float)$batch['quantity'];
-        }
-        $unallocated = round(-(float)$movement['delta'] - $restored,3);
-        if ($unallocated > 0) stockChange($warehouse,$product,$unallocated,'cancel','CMD-'.$order['id'],(float)$movement['unit_cost']);
-    }
+    restoreOrderStock($order,'cancel');
     q("UPDATE orders SET status='cancelled' WHERE id=?",[$order['id']]);
     q("UPDATE operations SET status='closed' WHERE site_id=? AND kind='delivery' AND label=?",[site(),'Commande #'.$order['id']]);
     audit('order.cancel',(string)$order['id'],['reason'=>$reason]);
@@ -172,26 +161,17 @@ function cashAction(array $d): array
     if ($action === 'open') {
         if ($session) fail('Une caisse est déjà ouverte.',409);
         $opening = round(number($d,'usd'),2);
-        $cash = insert('INSERT INTO cash_sessions(site_id,user_id,opening) VALUES(?,?,?)',[site(),actor(),$opening]);
+        $cash = insert('INSERT INTO cash_sessions(site_id,user_id,opening,business_day) VALUES(?,?,?,?)',[site(),actor(),$opening,businessDay()]);
         foreach (['USD','CDF','EUR'] as $code) {
             q('INSERT INTO cash_balances(session_id,currency,opening) VALUES(?,?,?)',[$cash,$code,round(number($d,strtolower($code)),2)]);
         }
     } else {
         if (!$session) fail('Aucune caisse ouverte.',409);
         $cash = $session['id'];
-        $balances = rows("SELECT b.currency,b.opening,
-          COALESCE((SELECT SUM(amount) FROM payments WHERE session_id=b.session_id AND currency=b.currency AND method='cash'),0)
-           + COALESCE((SELECT SUM(amount) FROM credit_receipts WHERE session_id=b.session_id AND currency=b.currency AND method='cash'),0) AS received
-          FROM cash_balances b WHERE b.session_id=?",[$cash]);
-        foreach ($balances as $balance) {
-            $counted = round(number($d,strtolower($balance['currency'])),2);
-            $expected = round($balance['opening']+$balance['received'],2);
-            q('UPDATE cash_balances SET expected=?,counted=? WHERE session_id=? AND currency=?',[$expected,$counted,$cash,$balance['currency']]);
-        }
-        q('UPDATE cash_sessions SET closed_at=NOW() WHERE id=?',[$cash]);
+        $z = cashClose($session,$d);
     }
     audit('cash.'.$action,(string)$cash);
-    return ['id'=>$cash];
+    return ['id'=>$cash] + (isset($z) ? ['z_number'=>$z] : []);
 }
 
 function pay(array $d, bool $checkoutUsd = false): array
@@ -206,10 +186,11 @@ function pay(array $d, bool $checkoutUsd = false): array
     $credit = 0;
     $runningCdf = 0;
     $usesCredit = false;
+    $hasCash = $hasUsd = false;
     $cdf = $order['total_cdf'] !== null;
     foreach (items($d,'lines',12) as $line) {
         $method = choice($line,'method',['cash','card','mpesa','airtel','orange','transfer','credit','cheque','gift']);
-        $currency = choice($line,'currency',$cdf ? ($checkoutUsd ? ['USD'] : ['CDF']) : ['USD','CDF','EUR']);
+        $currency = choice($line,'currency',$cdf ? ($checkoutUsd ? ['USD'] : ['CDF','USD']) : ['USD','CDF','EUR']);
         $reference = field($line,'reference',100,in_array($method,['cash','credit'],true));
         $rate = $cdf ? (float)$order['cdf_rate'] : ($currency === 'USD' ? 1 : (effectiveRate($currency) ?? fail('Aucun taux applicable pour '.$currency.'. Renseignez-le dans Caisse et factures.',409)));
         $amount = round(number($line,'amount',0.01,$cdf ? 100000000000 : 100000000),2);
@@ -218,7 +199,10 @@ function pay(array $d, bool $checkoutUsd = false): array
             $runningCdf = cents($order['total_cdf']);
             $rate = 1;
         } elseif ($cdf) {
-            $runningCdf += cents($amount);
+            // Dollars sur une vente en francs : convertis au taux figé de la vente (CDF pour 1 USD).
+            $runningCdf += $currency === 'USD' ? (int)round($amount*$rate*100) : cents($amount);
+            if ($currency === 'USD') $hasUsd = true;
+            if ($method === 'cash') $hasCash = true;
             $base = (int)round($runningCdf/$rate)-$sum;
         } else {
             $base = (int)round($amount/$rate*100);
@@ -233,7 +217,19 @@ function pay(array $d, bool $checkoutUsd = false): array
             $order['id'],$session['id'],$method,$currency,$amount,$rate,$base/100,$reference,
         ]);
     }
-    if ($cdf && $runningCdf !== cents($order['total_cdf'])) fail('Le total versé doit correspondre exactement au total CDF.');
+    $change = 0;
+    if ($cdf && !$checkoutUsd && $runningCdf > cents($order['total_cdf'])) {
+        // Trop-perçu : la monnaie est rendue en francs, en espèces, et enregistrée comme une ligne négative.
+        if (!$hasCash) fail('Le trop-perçu n’est possible qu’avec un règlement en espèces.');
+        $change = $runningCdf - cents($order['total_cdf']);
+        $changeBase = (int)round($order['total']*100) - $sum;
+        q("INSERT INTO payments(order_id,session_id,method,currency,amount,rate,base_amount,reference,kind) VALUES(?,?,'cash','CDF',?,?,?,'Monnaie rendue','change')",[
+            $order['id'],$session['id'],-$change/100,$order['cdf_rate'],$changeBase/100,
+        ]);
+        $sum += $changeBase;
+        $runningCdf -= $change;
+    }
+    if ($cdf && $runningCdf !== cents($order['total_cdf'])) fail($hasUsd ? 'Le total versé, dollars convertis au taux de la vente, ne couvre pas le total CDF.' : 'Le total versé doit correspondre exactement au total CDF.');
     if ($sum !== (int)round($order['total']*100)) fail('Le total converti doit correspondre exactement à la facture.');
     if ($usesCredit && !$order['customer_id']) fail('Le crédit nécessite une fiche client.');
     if ($order['customer_id']) {
@@ -250,7 +246,7 @@ function pay(array $d, bool $checkoutUsd = false): array
     ledgerSale((int)$order['id']);
     q("UPDATE orders SET status='paid' WHERE id=?",[$order['id']]);
     audit('payment.complete',(string)$order['id'],['invoice'=>$seq,'cents'=>$sum,'credit_cents'=>$credit]);
-    return ['number'=>$seq,'id'=>$order['id']];
+    return ['number'=>$seq,'id'=>$order['id'],'change_cdf'=>$change/100];
 }
 
 function settleCredit(array $d): array
@@ -303,5 +299,5 @@ function checkout(array $data): array
     $paid = pay(['order_id'=>$order['id'],'lines'=>[
         ['method'=>$method,'currency'=>$currency,'amount'=>$amount,'reference'=>$reference],
     ]],$usd);
-    return $paid+['change_'.strtolower($currency)=>($received-cents($amount))/100];
+    return ['change_'.strtolower($currency)=>($received-cents($amount))/100] + $paid;
 }

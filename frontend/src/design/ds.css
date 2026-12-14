@@ -141,3 +141,8 @@ kbd { color: var(--rb-ink); }
 /* Barre de filtres d'un registre (Phase 3, lot C) */
 .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.75rem;margin:0 0 1rem}
 .filters label{display:flex;flex-direction:column;gap:.25rem;margin:0}
+
+/* Comptage de caisse par coupure (Phase 3, lot E) */
+.cash-count{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-bottom:1rem}
+.cash-count fieldset{border:1px solid var(--bs-border-color,#dee2e6);border-radius:.5rem;padding:.75rem}
+.cash-count label{display:grid;grid-template-columns:5.5rem 1fr;align-items:center;gap:.5rem;margin:.25rem 0}

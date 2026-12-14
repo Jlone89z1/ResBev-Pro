@@ -18,12 +18,12 @@ export const labels = {
   order_id:'Commande',table_name:'Table',product:'Produit',ingredient:'Ingrédient',role:'Rôle',active:'Actif',
   action:'Action',entity:'Objet',payload:'Détails',permission:'Permission',due_on:'Échéance',cancellations:'Annulations',
   conversion:'Conversion',barcode:'Code-barres',product_id:'Article',supplier_ref:'Réf. fournisseur',packaging:'Conditionnement',last_cost:'Dernier coût',last_cost_at:'Reçu le',preferred:'Préféré',payment_days:'Paiement (j)',lead_days:'Livraison (j)',contact:'Interlocuteur',nif:'NIF',changed_at:'Modifié le',line:'Ligne',status_label:'Résultat',message:'Détail',entered:'Saisie',packaging_qty:'Nb cond.',volume_ml:'Contenance (ml)',abv_pct:'Degré %',
-  expected_on:'Livraison prévue',note:'Note',close_reason:'Motif de clôture',shipped:'Expédié',shipped_email:'Expédié par',count1:'1er comptage',count2:'2e comptage',my_count:'Mon comptage',count_status:'Avancement',created_email:'Ouverte par',submitted_email:'Soumise par',posted_email:'Approuvée par',gain_value:'Excédents USD',loss_value:'Manquants USD',posted_at:'Approuvée le',requested_email:'Demandé par',received_email:'Reçu par',transfer_id:'Bon',value:'Valeur USD',requested_qty:'Demandé',
+  expected_on:'Livraison prévue',note:'Note',close_reason:'Motif de clôture',shipped:'Expédié',shipped_email:'Expédié par',business_day:'Journée',z:'Rapport Z',closing_note:'Justification',declared:'Déclaré',denomination:'Coupure',count:'Nombre',opened_at:'Ouverture',count1:'1er comptage',count2:'2e comptage',my_count:'Mon comptage',count_status:'Avancement',created_email:'Ouverte par',submitted_email:'Soumise par',posted_email:'Approuvée par',gain_value:'Excédents USD',loss_value:'Manquants USD',posted_at:'Approuvée le',requested_email:'Demandé par',received_email:'Reçu par',transfer_id:'Bon',value:'Valeur USD',requested_qty:'Demandé',
   site_role:'Rôle sur ce site',pin:'PIN',pos_lock_minutes:'Verrouillage auto',email:'E-mail',ip:'Adresse IP',
 }
 const statusTones = {
   paid:'success',approved:'success',received:'success',ready:'success',served:'success',confirmed:'success',
-  cancelled:'danger',stale:'danger',no_show:'danger',pending:'warning',partial:'warning',preparing:'warning',
+  cancelled:'danger',stale:'danger',refunded:'danger',no_show:'danger',pending:'warning',partial:'warning',preparing:'warning',
   new:'info',open:'info',progress:'info',seated:'info',requested:'info',shipped:'warning',
 }
 const statuses = {draft:'Brouillon',approved:'Validé',partial:'Partiel',received:'Réceptionné',pending:'En validation',stale:'À recompter',
@@ -32,7 +32,7 @@ const statuses = {draft:'Brouillon',approved:'Validé',partial:'Partiel',receive
   delivery:'Livraison',counter:'Comptoir',cash:'Espèces',card:'Carte',transfer:'Transfert',receipt:'Réception',sale:'Vente',loss:'Perte',
   internal:'Consommation interne',inventory:'Inventaire',return:'Retour',cancel:'Annulation',credit:'Crédit client',mpesa:'M-Pesa',
   airtel:'Airtel Money',orange:'Orange Money',gift:'Bon cadeau',cheque:'Chèque',
-  requested:'Demandé',shipped:'En transit',transfer_loss:'Écart de transfert',transfer_return:'Retour de transfert',
+  requested:'Demandé',shipped:'En transit',refunded:'Remboursé',refund:'Remboursement',transfer_loss:'Écart de transfert',transfer_return:'Retour de transfert',
 }
 export const pretty = (value) => statuses[value] ?? value
 export const options = (rows, label='name', key='id') => (rows || []).map(row=>[row[key],typeof label === 'function' ? label(row) : row[label]])

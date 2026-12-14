@@ -1,6 +1,6 @@
 
-const NAME='resbev-shell-b3e85a6b2a7741a1'
-const SHELL=["./","./index.html","./manifest.webmanifest","./icon.svg","./assets/index-CWneuB4I.js","./assets/index-DE3smtzN.css","./assets/plus-jakarta-sans-vietnamese-wght-normal-qRpaaN48.woff2","./assets/plus-jakarta-sans-latin-ext-wght-normal-DmpS2jIq.woff2","./assets/plus-jakarta-sans-latin-wght-normal-eXO_dkmS.woff2","./assets/fa-solid-900-CTAAxXor.woff2","./assets/inter-latin-wght-normal-Dx4kXJAl.woff2","./assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2"]
+const NAME='resbev-shell-675d194b76c25af6'
+const SHELL=["./","./index.html","./manifest.webmanifest","./icon.svg","./assets/index-DBEJqguj.js","./assets/index-CL_km_yg.css","./assets/plus-jakarta-sans-vietnamese-wght-normal-qRpaaN48.woff2","./assets/plus-jakarta-sans-latin-ext-wght-normal-DmpS2jIq.woff2","./assets/plus-jakarta-sans-latin-wght-normal-eXO_dkmS.woff2","./assets/fa-solid-900-CTAAxXor.woff2","./assets/inter-latin-wght-normal-Dx4kXJAl.woff2","./assets/jetbrains-mono-latin-wght-normal-B9CIFXIH.woff2"]
 self.addEventListener('install',event=>event.waitUntil(caches.open(NAME).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting())))
 self.addEventListener('activate',event=>event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(k=>k.startsWith('resbev-shell-')&&k!==NAME).map(k=>caches.delete(k)))).then(()=>self.clients.claim())))
 self.addEventListener('fetch',event=>{

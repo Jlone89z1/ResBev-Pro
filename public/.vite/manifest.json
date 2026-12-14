@@ -1,34 +1,34 @@
 {
-  "_articles-CNqT7Wy0.js": {
-    "file": "assets/articles-CNqT7Wy0.js",
+  "_articles-ry43PWcx.js": {
+    "file": "assets/articles-ry43PWcx.js",
     "name": "articles",
     "imports": [
       "index.html"
     ]
   },
-  "_browser-CPdxwJuz.js": {
-    "file": "assets/browser-CPdxwJuz.js",
+  "_browser-DLjhNduu.js": {
+    "file": "assets/browser-DLjhNduu.js",
     "name": "browser",
     "imports": [
       "index.html"
     ]
   },
-  "_receipt-BzWzZC7_.js": {
-    "file": "assets/receipt-BzWzZC7_.js",
+  "_receipt-iCU7u3Nn.js": {
+    "file": "assets/receipt-iCU7u3Nn.js",
     "name": "receipt",
     "imports": [
       "index.html"
     ]
   },
-  "_records-3zjS1eEv.js": {
-    "file": "assets/records-3zjS1eEv.js",
+  "_records-CRrMmwWc.js": {
+    "file": "assets/records-CRrMmwWc.js",
     "name": "records",
     "imports": [
       "index.html"
     ]
   },
   "index.html": {
-    "file": "assets/index-CWneuB4I.js",
+    "file": "assets/index-DBEJqguj.js",
     "name": "index",
     "src": "index.html",
     "isEntry": true,
@@ -61,7 +61,7 @@
       "src/admin.jsx"
     ],
     "css": [
-      "assets/index-DE3smtzN.css"
+      "assets/index-CL_km_yg.css"
     ],
     "assets": [
       "assets/plus-jakarta-sans-vietnamese-wght-normal-qRpaaN48.woff2",
@@ -102,48 +102,48 @@
     "src": "node_modules/@fortawesome/fontawesome-free/webfonts/fa-solid-900.woff2"
   },
   "src/admin.jsx": {
-    "file": "assets/admin-BMP4sWAm.js",
+    "file": "assets/admin-BlTQ8_Od.js",
     "name": "admin",
     "src": "src/admin.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_browser-CPdxwJuz.js"
+      "_browser-DLjhNduu.js"
     ]
   },
   "src/advanced.jsx": {
-    "file": "assets/advanced-DIoVE4sC.js",
+    "file": "assets/advanced-DK4phqR_.js",
     "name": "advanced",
     "src": "src/advanced.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_browser-CPdxwJuz.js"
+      "_browser-DLjhNduu.js"
     ]
   },
   "src/cash.jsx": {
-    "file": "assets/cash-DwzFREXO.js",
+    "file": "assets/cash-DVEX5b7F.js",
     "name": "cash",
     "src": "src/cash.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_receipt-BzWzZC7_.js"
+      "_receipt-iCU7u3Nn.js"
     ]
   },
   "src/catalog.jsx": {
-    "file": "assets/catalog-CrfDPbDO.js",
+    "file": "assets/catalog-DmfSt3el.js",
     "name": "catalog",
     "src": "src/catalog.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_articles-CNqT7Wy0.js",
-      "_records-3zjS1eEv.js"
+      "_articles-ry43PWcx.js",
+      "_records-CRrMmwWc.js"
     ]
   },
   "src/dashboard.jsx": {
-    "file": "assets/dashboard-AGfO2Tr7.js",
+    "file": "assets/dashboard-6rWNYcaz.js",
     "name": "dashboard",
     "src": "src/dashboard.jsx",
     "isDynamicEntry": true,
@@ -152,7 +152,7 @@
     ]
   },
   "src/design-system.jsx": {
-    "file": "assets/design-system-B9_4_vp7.js",
+    "file": "assets/design-system-C2AqgF-d.js",
     "name": "design-system",
     "src": "src/design-system.jsx",
     "isDynamicEntry": true,
@@ -161,7 +161,7 @@
     ]
   },
   "src/kitchen.jsx": {
-    "file": "assets/kitchen-DVyX08Sw.js",
+    "file": "assets/kitchen-gAm0nLUq.js",
     "name": "kitchen",
     "src": "src/kitchen.jsx",
     "isDynamicEntry": true,
@@ -170,17 +170,17 @@
     ]
   },
   "src/office.jsx": {
-    "file": "assets/office-DfFY1ekb.js",
+    "file": "assets/office-CFtb3Lku.js",
     "name": "office",
     "src": "src/office.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_records-3zjS1eEv.js"
+      "_records-CRrMmwWc.js"
     ]
   },
   "src/operations.jsx": {
-    "file": "assets/operations-BvZG15sX.js",
+    "file": "assets/operations-CMg5oX9U.js",
     "name": "operations",
     "src": "src/operations.jsx",
     "isDynamicEntry": true,
@@ -189,18 +189,18 @@
     ]
   },
   "src/pos.jsx": {
-    "file": "assets/pos-C2Yn4zJE.js",
+    "file": "assets/pos-TpF4Fj0O.js",
     "name": "pos",
     "src": "src/pos.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_receipt-BzWzZC7_.js",
-      "_records-3zjS1eEv.js"
+      "_receipt-iCU7u3Nn.js",
+      "_records-CRrMmwWc.js"
     ]
   },
   "src/product-history.jsx": {
-    "file": "assets/product-history-B3A2j8jO.js",
+    "file": "assets/product-history-ODtRQPDs.js",
     "name": "product-history",
     "src": "src/product-history.jsx",
     "isDynamicEntry": true,
@@ -209,28 +209,28 @@
     ]
   },
   "src/profile.jsx": {
-    "file": "assets/profile-C-KtbAIS.js",
+    "file": "assets/profile-_2yPRATw.js",
     "name": "profile",
     "src": "src/profile.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
       "src/advanced.jsx",
-      "_browser-CPdxwJuz.js"
+      "_browser-DLjhNduu.js"
     ]
   },
   "src/purchase.jsx": {
-    "file": "assets/purchase-DKWvlZSn.js",
+    "file": "assets/purchase-C5k8CnUh.js",
     "name": "purchase",
     "src": "src/purchase.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_records-3zjS1eEv.js"
+      "_records-CRrMmwWc.js"
     ]
   },
   "src/replenishment.jsx": {
-    "file": "assets/replenishment-DMWT1hAb.js",
+    "file": "assets/replenishment-DXkTASNk.js",
     "name": "replenishment",
     "src": "src/replenishment.jsx",
     "isDynamicEntry": true,
@@ -239,7 +239,7 @@
     ]
   },
   "src/reports-page.jsx": {
-    "file": "assets/reports-page-BsiMKPGG.js",
+    "file": "assets/reports-page-CYjlbJEH.js",
     "name": "reports-page",
     "src": "src/reports-page.jsx",
     "isDynamicEntry": true,
@@ -248,7 +248,7 @@
     ]
   },
   "src/settings.jsx": {
-    "file": "assets/settings-D4CZQvmm.js",
+    "file": "assets/settings-D-g3YWJs.js",
     "name": "settings",
     "src": "src/settings.jsx",
     "isDynamicEntry": true,
@@ -257,37 +257,37 @@
       "src/admin.jsx",
       "src/advanced.jsx",
       "src/suite.jsx",
-      "_browser-CPdxwJuz.js",
-      "_articles-CNqT7Wy0.js",
-      "_receipt-BzWzZC7_.js",
+      "_browser-DLjhNduu.js",
+      "_articles-ry43PWcx.js",
+      "_receipt-iCU7u3Nn.js",
       "src/operations.jsx"
     ]
   },
   "src/stock-page.jsx": {
-    "file": "assets/stock-page-eNkBWbYd.js",
+    "file": "assets/stock-page-Bic2NTVy.js",
     "name": "stock-page",
     "src": "src/stock-page.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
       "src/operations.jsx",
-      "_records-3zjS1eEv.js"
+      "_records-CRrMmwWc.js"
     ]
   },
   "src/suite.jsx": {
-    "file": "assets/suite-DYT-ToQ7.js",
+    "file": "assets/suite-DYvNjy19.js",
     "name": "suite",
     "src": "src/suite.jsx",
     "isDynamicEntry": true,
     "imports": [
       "index.html",
-      "_articles-CNqT7Wy0.js",
-      "_receipt-BzWzZC7_.js",
+      "_articles-ry43PWcx.js",
+      "_receipt-iCU7u3Nn.js",
       "src/operations.jsx"
     ]
   },
   "src/waitstaff.jsx": {
-    "file": "assets/waitstaff-q-0TpR99.js",
+    "file": "assets/waitstaff-C4WBFUQ9.js",
     "name": "waitstaff",
     "src": "src/waitstaff.jsx",
     "isDynamicEntry": true,

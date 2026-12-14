@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "ResBev Pro API",
-    "version": "3.0.0-lot-d",
+    "version": "3.0.0-lot-e",
     "description": "Les écritures dans un site requièrent la session, le CSRF et une clé d’idempotence UUID stable par requête."
   },
   "servers": [
@@ -438,7 +438,7 @@
         ]
       },
       "post": {
-        "summary": "Ouvrir ou clôturer une caisse",
+        "summary": "Ouverture (journée commerciale) et clôture de caisse : comptage par coupure ou montants déclarés par mode et devise, justification obligatoire en cas d’écart, rapport Z numéroté",
         "security": [
           {
             "session": []
@@ -4910,6 +4910,160 @@
             "schema": {
               "type": "integer"
             }
+          }
+        ]
+      }
+    },
+    "/cash/report": {
+      "get": {
+        "summary": "Rapport X (session ouverte, en cours) ou Z (session clôturée, duplicata figé) : attendu, compté, écart par mode et devise, ventes et remboursements",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Résultat JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erreur JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Site-Id",
+            "in": "header",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ]
+      }
+    },
+    "/orders/refund": {
+      "post": {
+        "summary": "Remboursement d’une vente payée : motif, approbateur (email + PIN si l’utilisateur n’a pas la permission), avoir numéroté, paiements inverses, stock rétabli, écritures contrepassées",
+        "security": [
+          {
+            "session": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Résultat JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {}
+                  }
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Erreur JSON",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "error"
+                  ],
+                  "properties": {
+                    "error": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object"
+              },
+              "example": {
+                "action": "create",
+                "warehouse_id": 1,
+                "title": "Inventaire mensuel"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-Site-Id",
+            "in": "header",
+            "schema": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "required": false
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            },
+            "required": true
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "required": true
           }
         ]
       }

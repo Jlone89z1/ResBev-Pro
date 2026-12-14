@@ -85,9 +85,12 @@ function ledgerSale(int $order): void
         $tax = cents($sale['total'])-$revenue;
     }
     $lines = [['70',0,$revenue],['443',0,$tax]];
-    foreach (rows('SELECT method,base_amount FROM payments WHERE order_id=?',[$order]) as $payment) {
-        $lines[] = [ledgerMethod($payment['method']),cents($payment['base_amount']),0];
+    $received = [];
+    foreach (rows("SELECT method,base_amount FROM payments WHERE order_id=? AND kind<>'refund'",[$order]) as $payment) {
+        $account = ledgerMethod($payment['method']);
+        $received[$account] = ($received[$account] ?? 0) + cents($payment['base_amount']);
     }
+    foreach ($received as $account=>$amount) if ($amount > 0) $lines[] = [$account,$amount,0];
     if ($revenue+$tax > 0) postLedger('VE',date('Y-m-d'),'Vente CMD-'.$order,$lines,'sale:'.$order);
     if ($cost > 0) postLedger('OD',date('Y-m-d'),'Coût de la vente CMD-'.$order,[['601',$cost,0],['311',0,$cost]],'cogs:'.$order);
 }

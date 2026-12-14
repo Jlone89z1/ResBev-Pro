@@ -2,7 +2,7 @@
 
 > Document généré par `php bin/datadict.php` depuis la base `resbev_pro` le 14/12/2026. Ne pas modifier à la main : régénérer après chaque migration.
 
-63 tables, MySQL/MariaDB InnoDB, utf8mb4. Montants en `DECIMAL`, jamais en flottant. Les données métier sont rattachées à un établissement (`site_id`), chaque établissement appartient à une entreprise (`companies`). Le catalogue d’articles (`products`) est partagé par les établissements d’une même entreprise ; tarifs (`offers`), stock, ventes et comptabilité restent propres à chaque établissement.
+67 tables, MySQL/MariaDB InnoDB, utf8mb4. Montants en `DECIMAL`, jamais en flottant. Les données métier sont rattachées à un établissement (`site_id`), chaque établissement appartient à une entreprise (`companies`). Le catalogue d’articles (`products`) est partagé par les établissements d’une même entreprise ; tarifs (`offers`), stock, ventes et comptabilité restent propres à chaque établissement.
 
 ## 1. MCD simplifié (socle et flux principaux)
 
@@ -46,7 +46,7 @@ erDiagram
 ### Organisation et sécurité
 
 - **companies** (<u>id</u>, name, legal_name, rccm, id_nat, nif, address, phone, email, mfa_required_admin, active, settings_revision, created_at)
-- **sites** (<u>id</u>, #company_id, name, allow_negative, receipt_name, receipt_address, receipt_phone, receipt_footer, paper_width, auto_print, public_menu, #default_service_id, #default_bar_id, settings_revision, pos_lock_minutes, inventory_second_approval)
+- **sites** (<u>id</u>, #company_id, name, allow_negative, receipt_name, receipt_address, receipt_phone, receipt_footer, paper_width, auto_print, public_menu, #default_service_id, #default_bar_id, settings_revision, pos_lock_minutes, inventory_second_approval, day_cutoff_hour)
 - **users** (<u>id</u>, #company_id, email, password_hash, role, auth_version, active, display_name, totp_secret, totp_step, pin_hash, pin_failures)
 - **user_sites** (<u>user_id</u>, <u>site_id</u>, role)
 - **role_directory** (<u>company_id</u>, <u>code</u>, label, builtin)
@@ -98,13 +98,17 @@ erDiagram
 - **customers** (<u>id</u>, #site_id, name, phone, credit_limit, balance, points)
 - **dining_tables** (<u>id</u>, #site_id, room, name, seats, x, y)
 - **reservations** (<u>id</u>, #table_id, guest, starts_at, ends_at, guests, status)
-- **orders** (<u>id</u>, #site_id, #warehouse_id, #user_id, #customer_id, #table_id, channel, status, total, created_at, total_cdf, cdf_rate, #bar_warehouse_id, #waiter_id, waiter_name)
+- **orders** (<u>id</u>, #site_id, #warehouse_id, #user_id, #customer_id, #table_id, channel, status, total, created_at, total_cdf, cdf_rate, #bar_warehouse_id, #waiter_id, waiter_name, business_day, refund_reason, #refunded_by, #refund_approved_by, refunded_at)
 - **order_lines** (<u>id</u>, #order_id, #offer_id, description, quantity, unit_price, tax_pct, unit_cost, station, note, state, unit_price_cdf)
 - **waitstaff** (<u>id</u>, #site_id, name, code, phone, #user_id, active)
 - **exchange_rates** (<u>site_id</u>, <u>currency</u>, <u>day</u>, rate)
-- **cash_sessions** (<u>id</u>, #site_id, #user_id, opening, expected, counted, opened_at, closed_at)
+- **cash_sessions** (<u>id</u>, #site_id, #user_id, opening, expected, counted, opened_at, closed_at, business_day, closing_note, z_number, z_report)
 - **cash_balances** (<u>session_id</u>, <u>currency</u>, opening, expected, counted)
-- **payments** (<u>id</u>, #order_id, #session_id, method, currency, amount, rate, base_amount, reference, created_at)
+- **cash_counts** (<u>session_id</u>, <u>currency</u>, <u>denomination</u>, qty)
+- **cash_method_totals** (<u>session_id</u>, <u>method</u>, <u>currency</u>, expected, declared)
+- **report_sequences** (<u>site_id</u>, <u>kind</u>, next_number)
+- **payments** (<u>id</u>, #order_id, #session_id, method, currency, amount, rate, base_amount, reference, created_at, kind)
+- **credit_notes** (<u>id</u>, #order_id, #site_id, number, reason, #actor_id, #approver_id, restocked, issued_at)
 - **credit_receipts** (<u>id</u>, #customer_id, #session_id, method, currency, amount, rate, base_amount, reference, created_at)
 - **invoice_sequences** (<u>site_id</u>, next_number)
 - **invoices** (<u>id</u>, #order_id, #site_id, number, issued_at, receipt_profile)
@@ -174,6 +178,7 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `settings_revision` | `int(10) unsigned` | non | `0` |  |  |
 | `pos_lock_minutes` | `tinyint(3) unsigned` | non | `0` |  |  |
 | `inventory_second_approval` | `tinyint(1)` | non | `1` |  |  |
+| `day_cutoff_hour` | `tinyint(3) unsigned` | non | `6` |  |  |
 
 #### `users`
 
@@ -673,7 +678,7 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `customer_id` | `int(10) unsigned` | oui | `NULL` | Index | customers.id |
 | `table_id` | `int(10) unsigned` | oui | `NULL` | Index | dining_tables.id |
 | `channel` | `enum('table','takeout','delivery','counter')` | non |  |  |  |
-| `status` | `enum('open','paid','cancelled')` | non | `open` |  |  |
+| `status` | `enum('open','paid','cancelled','refunded')` | non | `open` |  |  |
 | `total` | `decimal(14,2)` | non |  |  |  |
 | `created_at` | `datetime` | non | `current_timestamp()` |  |  |
 | `total_cdf` | `decimal(16,2)` | oui | `NULL` |  |  |
@@ -681,6 +686,11 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `bar_warehouse_id` | `int(10) unsigned` | oui | `NULL` | Index | warehouses.id |
 | `waiter_id` | `int(10) unsigned` | oui | `NULL` |  | waitstaff.id |
 | `waiter_name` | `varchar(150)` | oui | `NULL` |  |  |
+| `business_day` | `date` | oui | `NULL` |  |  |
+| `refund_reason` | `varchar(190)` | oui | `NULL` |  |  |
+| `refunded_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `refund_approved_by` | `int(10) unsigned` | oui | `NULL` | Index | users.id |
+| `refunded_at` | `datetime` | oui | `NULL` |  |  |
 
 #### `order_lines`
 
@@ -732,6 +742,10 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `counted` | `decimal(14,2)` | oui | `NULL` |  |  |
 | `opened_at` | `datetime` | non | `current_timestamp()` |  |  |
 | `closed_at` | `datetime` | oui | `NULL` |  |  |
+| `business_day` | `date` | oui | `NULL` |  |  |
+| `closing_note` | `varchar(255)` | non | vide |  |  |
+| `z_number` | `bigint(20) unsigned` | oui | `NULL` |  |  |
+| `z_report` | `mediumtext` | oui | `NULL` |  |  |
 
 #### `cash_balances`
 
@@ -742,6 +756,33 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `opening` | `decimal(14,2)` | non |  |  |  |
 | `expected` | `decimal(14,2)` | oui | `NULL` |  |  |
 | `counted` | `decimal(14,2)` | oui | `NULL` |  |  |
+
+#### `cash_counts`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `session_id` | `bigint(20) unsigned` | non |  | PK | cash_sessions.id |
+| `currency` | `char(3)` | non |  | PK |  |
+| `denomination` | `decimal(12,2)` | non |  | PK |  |
+| `qty` | `int(10) unsigned` | non |  |  |  |
+
+#### `cash_method_totals`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `session_id` | `bigint(20) unsigned` | non |  | PK | cash_sessions.id |
+| `method` | `varchar(20)` | non |  | PK |  |
+| `currency` | `char(3)` | non |  | PK |  |
+| `expected` | `decimal(14,2)` | non |  |  |  |
+| `declared` | `decimal(14,2)` | non |  |  |  |
+
+#### `report_sequences`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `site_id` | `int(10) unsigned` | non |  | PK | sites.id |
+| `kind` | `varchar(20)` | non |  | PK |  |
+| `next_number` | `bigint(20) unsigned` | non |  |  |  |
 
 #### `payments`
 
@@ -757,6 +798,21 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `base_amount` | `decimal(14,2)` | non |  |  |  |
 | `reference` | `varchar(100)` | non |  |  |  |
 | `created_at` | `datetime` | non | `current_timestamp()` |  |  |
+| `kind` | `enum('payment','change','refund')` | non | `payment` |  |  |
+
+#### `credit_notes`
+
+| Colonne | Type | Null | Défaut | Clé | Référence |
+|---|---|---|---|---|---|
+| `id` | `bigint(20) unsigned` | non |  | PK auto |  |
+| `order_id` | `bigint(20) unsigned` | non |  | Unique | orders.id |
+| `site_id` | `int(10) unsigned` | non |  | Index | sites.id |
+| `number` | `bigint(20) unsigned` | non |  |  |  |
+| `reason` | `varchar(190)` | non |  |  |  |
+| `actor_id` | `int(10) unsigned` | non |  | Index | users.id |
+| `approver_id` | `int(10) unsigned` | non |  | Index | users.id |
+| `restocked` | `tinyint(1)` | non |  |  |  |
+| `issued_at` | `datetime` | non | `current_timestamp()` |  |  |
 
 #### `credit_receipts`
 
