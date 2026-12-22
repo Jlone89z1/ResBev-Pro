@@ -171,3 +171,15 @@ kbd { color: var(--rb-ink); }
 .public-verify dl{display:grid;grid-template-columns:auto 1fr;gap:4px 14px}.public-verify dt{font-weight:600}.public-verify dd{margin:0}
 @page a4doc{size:A4;margin:12mm}
 @media print{.invoice-a4{page:a4doc;max-width:none;font-size:10.5pt}.invoice-a4 .a4-client{max-width:60%}.receipt-wide{width:72mm}}
+
+/* Panneaux pliables */
+.rb-fold-toggle { display: inline-flex; align-items: center; gap: 10px; min-height: 32px; margin: 0; padding: 2px 6px 2px 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; }
+.rb-fold-toggle:hover { background: none; color: var(--rb-accent-text); }
+.rb-fold-toggle i { width: 14px; font-size: .75em; transition: transform .15s ease; }
+.rb-fold-toggle[aria-expanded=false] i { transform: rotate(-90deg); }
+.rb-fold.panel[data-open=false] > .panel-head { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.rb-fold-section { padding: 10px 0; border-bottom: 1px solid var(--rb-line); }
+.rb-fold-section:last-child { border-bottom: 0; padding-bottom: 0; }
+.rb-fold-section > h3 { margin: 0; font-size: .95rem; font-weight: 700; }
+.rb-fold-section > div { padding-top: 10px; }
+@media (prefers-reduced-motion: reduce) { .rb-fold-toggle i { transition: none; } }

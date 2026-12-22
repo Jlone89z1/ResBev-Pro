@@ -64,7 +64,7 @@ try {
             $account = q('SELECT u.* FROM users u JOIN companies c ON c.id=u.company_id WHERE u.email=? AND u.active=1 AND c.active=1 FOR UPDATE',[$email])->fetch();
             $valid = password_verify($password,$account['password_hash'] ?? '$2y$10$92IXUNpkjO0rOQ5byMi.Ye4oKoEa3Ro9llC/.og/at2uheWG/igi.');
             if ($account && $valid && $account['totp_secret']) {
-                if ($otp === '') return ['mfa_required'=>true];
+                if ($otp === '') return ['challenge'=>true];
                 if (preg_match('/^[0-9a-f]{20}$/D',$otp)) {
                     $valid = q('UPDATE auth_recovery_codes SET used_at=NOW() WHERE user_id=? AND digest=? AND used_at IS NULL',[$account['id'],hash('sha256',$otp)])->rowCount() === 1;
                 } else {
@@ -82,10 +82,10 @@ try {
             return $account;
         });
         if (!$user) fail('Identifiants incorrects ou accès temporairement bloqué.',401);
-        if (!empty($user['mfa_required'])) response(['data'=>['mfa_required'=>true]]);
+        if (!empty($user['challenge'])) response(['data'=>['mfa_required'=>true]]);
         session_regenerate_id(true);
         registerSession((int)$user['id']);
-        $_SESSION = ['user'=>(int)$user['id'],'version'=>(int)$user['auth_version'],'csrf'=>bin2hex(random_bytes(32)),'seen'=>time()];
+        $_SESSION = ['user'=>(int)$user['id'],'version'=>(int)$user['auth_version'],'csrf'=>bin2hex(random_bytes(32)),'seen'=>time(),'mfa_required'=>(bool)$user['mfa_required']];
         response(['data'=>['csrf'=>$_SESSION['csrf']]]);
     }
 
@@ -94,12 +94,14 @@ try {
         session_destroy();
         fail('Connectez-vous pour continuer.',401);
     }
-    $user = q('SELECT u.id,u.company_id,u.email,u.display_name,u.role,u.auth_version,u.totp_secret IS NOT NULL AS mfa,u.pin_hash IS NOT NULL AS has_pin,c.name AS company_name,c.mfa_required_admin
+    $user = q('SELECT u.id,u.company_id,u.email,u.display_name,u.role,u.auth_version,u.totp_secret IS NOT NULL AS mfa,u.mfa_required,u.pin_hash IS NOT NULL AS has_pin,c.name AS company_name,c.mfa_required_admin
         FROM users u JOIN companies c ON c.id=u.company_id WHERE u.id=? AND u.active=1 AND c.active=1',[$_SESSION['user']])->fetch();
     if (!$user || (int)$user['auth_version'] !== ($_SESSION['version'] ?? 0)) fail('Connectez-vous à nouveau.',401);
     unset($user['auth_version']);
-    $mfaSetupRequired = $user['role']==='admin' && $user['mfa_required_admin'] && !$user['mfa'];
-    unset($user['mfa_required_admin'],$user['mfa']);
+    // L'obligation posée sur un compte s'applique à sa prochaine connexion, pour ne pas couper une vente en cours.
+    $mfaSetupRequired = !$user['mfa'] && (($user['role']==='admin' && $user['mfa_required_admin'])
+        || ($user['mfa_required'] && !empty($_SESSION['mfa_required'])));
+    unset($user['mfa_required_admin'],$user['mfa_required'],$user['mfa']);
     $user['mfa_setup_required'] = $mfaSetupRequired;
     validateSession((int)$user['id']);
     $csrf = $_SESSION['csrf'];

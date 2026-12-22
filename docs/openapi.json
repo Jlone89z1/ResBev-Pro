@@ -151,7 +151,8 @@
             },
             "required": true
           }
-        ]
+        ],
+        "description": "Double authentification exigée : action mfa_policy avec user_id et required (0 ou 1), ou mfa_required (0 ou 1) avec l'action user. S'applique à la prochaine connexion du compte. Répond 503 si la clé MFA du serveur n'est pas configurée."
       }
     },
     "/auth/login": {

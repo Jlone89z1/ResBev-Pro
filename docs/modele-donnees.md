@@ -1,6 +1,6 @@
 # Modèle de données ResBev Pro ERP V3.0
 
-> Document généré par `php bin/datadict.php` depuis la base `resbev_pro` le 14/12/2026. Ne pas modifier à la main : régénérer après chaque migration.
+> Document généré par `php bin/datadict.php` depuis la base `resbev_pro` le 22/12/2026. Ne pas modifier à la main : régénérer après chaque migration.
 
 67 tables, MySQL/MariaDB InnoDB, utf8mb4. Montants en `DECIMAL`, jamais en flottant. Les données métier sont rattachées à un établissement (`site_id`), chaque établissement appartient à une entreprise (`companies`). Le catalogue d’articles (`products`) est partagé par les établissements d’une même entreprise ; tarifs (`offers`), stock, ventes et comptabilité restent propres à chaque établissement.
 
@@ -47,7 +47,7 @@ erDiagram
 
 - **companies** (<u>id</u>, name, legal_name, rccm, id_nat, nif, address, phone, email, mfa_required_admin, active, settings_revision, created_at)
 - **sites** (<u>id</u>, #company_id, name, allow_negative, receipt_name, receipt_address, receipt_phone, receipt_footer, paper_width, auto_print, public_menu, #default_service_id, #default_bar_id, settings_revision, pos_lock_minutes, inventory_second_approval, day_cutoff_hour)
-- **users** (<u>id</u>, #company_id, email, password_hash, role, auth_version, active, display_name, totp_secret, totp_step, pin_hash, pin_failures)
+- **users** (<u>id</u>, #company_id, email, password_hash, role, auth_version, active, display_name, totp_secret, totp_step, pin_hash, pin_failures, mfa_required)
 - **user_sites** (<u>user_id</u>, <u>site_id</u>, role)
 - **role_directory** (<u>company_id</u>, <u>code</u>, label, builtin)
 - **role_permissions** (<u>company_id</u>, <u>role</u>, <u>permission</u>)
@@ -196,6 +196,7 @@ Légende : <u>clé primaire</u>, #clé étrangère.
 | `totp_step` | `bigint(20)` | non | `-1` |  |  |
 | `pin_hash` | `varchar(255)` | oui | `NULL` |  |  |
 | `pin_failures` | `tinyint(3) unsigned` | non | `0` |  |  |
+| `mfa_required` | `tinyint(1)` | non | `0` |  |  |
 
 #### `user_sites`
 

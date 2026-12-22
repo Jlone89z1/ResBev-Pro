@@ -47,6 +47,8 @@ for entry in socle:A articles:B catalogue:B import_boissons:B stock_achats:C inv
   fresh || exit 2
   run "${entry%%:*}" "lot ${entry##*:}"
 done
+fresh || exit 2
+run double_authentification "2FA par utilisateur"
 
 if [ -n "$OUT" ]; then
   {

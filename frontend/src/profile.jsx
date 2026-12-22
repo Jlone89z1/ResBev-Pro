@@ -1,7 +1,7 @@
 import {ErrorToast} from './lib/ResBevLayout'
 import React,{useEffect,useState} from 'react'
 import {Security} from './advanced'
-import {Button,DataTable,Form,Grid,Panel,options,select,text} from './ui'
+import {Button,DataTable,FoldPanel,Form,Grid,Panel,options,select,text} from './ui'
 
 const tabs=[
   ['profile','Mon profil','user'],['access','Mes accès','building-lock'],
@@ -34,7 +34,7 @@ function PersonalActivity({request,site}) {
 }
 
 export function UserProfile({data,request,mutate,onProfile,user,sites,site,preferences,theme,setTheme,modules}) {
-  const [tab,setTab]=useState('profile')
+  const [tab,setTab]=useState(user.mfa_setup_required?'security':'profile')
   const location=sites.find(row=>String(row.id)===String(site))
   const preferred=sites.find(row=>String(row.id)===String(preferences.preferred_site_id))
   return <div className="settings-workspace account-workspace">
@@ -57,10 +57,10 @@ export function UserProfile({data,request,mutate,onProfile,user,sites,site,prefe
       </Panel>
     </Grid>}
     {tab==='access'&&<Grid>
-      <Panel title="Établissements autorisés"><ul>{sites.map(row=><li key={row.id}>{row.name} {String(row.id)===String(site)&&<span className="badge">Actif</span>}</li>)}</ul></Panel>
-      <Panel title="Modules accessibles"><ul className="account-modules">
+      <FoldPanel title="Établissements autorisés" storageKey="my-sites"><ul>{sites.map(row=><li key={row.id}>{row.name} {String(row.id)===String(site)&&<span className="badge">Actif</span>}</li>)}</ul></FoldPanel>
+      <FoldPanel title="Modules accessibles" storageKey="my-modules"><ul className="account-modules">
         {modules.map(([path,label])=><li key={path}><a href={'#'+path}>{label}</a></li>)}
-      </ul></Panel>
+      </ul></FoldPanel>
     </Grid>}
     {(tab==='security'||tab==='sessions')&&<Security key="security" section={tab} {...{data,request,mutate,onProfile}}/>}
     {tab==='activity'&&<PersonalActivity key={site} request={request} site={location}/>}
