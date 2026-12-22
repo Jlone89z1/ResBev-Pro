@@ -427,13 +427,13 @@ function Workspace({profile,setProfile}) {
     }finally{flushing.current=false}
   }
   useEffect(()=>{
-    if(online&&can('pos')){
+    if(online&&can('pos')&&!mfaGate){
       const send=()=>flush(getStored(storage).filter(entry=>!entry.error))
       send()
       const timer=setInterval(send,12000)
       return()=>clearInterval(timer)
     }
-  },[storage,online,request])
+  },[storage,online,request,mfaGate])
   async function sendOrder(data) {
     const key=newKey()
     updateQueue(storage,x=>[...x,{key,data}])
@@ -494,7 +494,7 @@ function Workspace({profile,setProfile}) {
     open={responsive} collapsed={collapsed} onClose={()=>setResponsive(false)} onLogout={logout}
     onToggle={()=>{if(window.innerWidth<1024)setResponsive(v=>!v);else setCollapsed(v=>!v)}}>
         <CommandPalette items={routes.filter(([path,,,,permission])=>hasAccess(permission)).map(([path,label,icon])=>({id:path,label,icon,group:menuGroups.find(([,paths])=>paths.includes(path))?.[0]}))} onSelect={item=>go(item.id)}/>
-        {mfaGate&&<ErrorToast message="Votre entreprise impose la double authentification aux administrateurs. Activez-la ci-dessous pour accéder aux autres pages."/>}
+        {mfaGate&&<ErrorToast message="La double authentification est exigée sur votre compte. Activez-la ci-dessous pour accéder aux autres pages."/>}
         {routeIssue&&<ErrorToast message={routeIssue}/>}
         {error&&<ErrorToast message={error}/>}
         {data?.key===current ? <PageBoundary key={current}><Suspense fallback={<LoadingShell/>}><Page key={page==='product-history'?current+route:current} {...{data:data.result,mutate,can,request,newKey,page,route,user:profile.user,sites:profile.sites,preferences:profile.preferences??{},modules:routes.filter(([path,,,,permission])=>path!=='auth/security'&&hasAccess(permission)).map(([path,label])=>[path,label]),theme,setTheme,brand,saveBrand,clearCache:()=>{cache.current.clear();setRefresh(n=>n+1)},scannerRequest,onProfile:async()=>setProfile(await api('auth/me')),site,posIdentity:storage,queue:queue.key===storage?queue.rows:[],sendOrder,

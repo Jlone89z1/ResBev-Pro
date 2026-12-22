@@ -28,8 +28,9 @@ export function Security({data,request,mutate,onProfile,section}) {
     <Panel title="Double authentification" wide>
       <p>{Number(data.mfa)?'Application d’authentification activée.':'Associez une application d’authentification TOTP.'}</p>
       {!!codes.length&&<div className="note"><p>Conservez ces codes en lieu sûr. Chaque code fonctionne une seule fois.</p>
-        <ul>{codes.map(code=><li key={code}><code>{code}</code></li>)}</ul><Button onClick={()=>setCodes([])}>J’ai enregistré les codes</Button></div>}
-      {Number(data.mfa)?<Form fields={[password,otp]} button="Désactiver avec confirmation" submit={apply('disable')}/>:
+        <ul>{codes.map(code=><li key={code}><code>{code}</code></li>)}</ul><Button onClick={async()=>{setCodes([]);await onProfile?.()}}>J’ai enregistré les codes</Button></div>}
+      {!!Number(data.mfa_required)&&<p>{Number(data.mfa)?'Elle est exigée sur ce compte : elle ne peut pas être désactivée.':'Elle est exigée sur ce compte.'}</p>}
+      {Number(data.mfa)?!Number(data.mfa_required)&&<Form fields={[password,otp]} button="Désactiver avec confirmation" submit={apply('disable')}/>:
         setup?<><p>Scannez le QR ou saisissez la clé dans votre application.</p>
           {qr&&<img src={qr} alt="QR d’activation de la double authentification" width="180" height="180"/>}
           <p><code>{setup.secret}</code></p>

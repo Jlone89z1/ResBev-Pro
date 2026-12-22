@@ -183,7 +183,7 @@ function shift(array $d): array
 function administration(array $d): array
 {
     need('admin');
-    $action = choice($d,'action',['site','user','role','stock_policy','assign','unassign','user_status','reset','user_edit','revoke_sessions','reset_mfa','create_role','delete_role','site_role','company']);
+    $action = choice($d,'action',['site','user','role','stock_policy','assign','unassign','user_status','reset','user_edit','revoke_sessions','reset_mfa','mfa_policy','create_role','delete_role','site_role','company']);
     $key = site();
     if ($action === 'site') {
         $name = field($d,'name');
@@ -201,7 +201,9 @@ function administration(array $d): array
         $password = field($d,'password',72);
         if (strlen($password)<12) fail('Mot de passe de 12 caractères minimum.');
         if (q('SELECT id FROM users WHERE email=?',[$email])->fetch()) fail('Cette adresse e-mail est déjà utilisée.',409);
-        $key = insert('INSERT INTO users(company_id,email,password_hash,role) VALUES(?,?,?,?)',[company(),$email,password_hash($password,PASSWORD_DEFAULT),$role]);
+        $mfaRequired = ($d['mfa_required'] ?? '') === '' ? 0 : (int)choice($d,'mfa_required',['0','1']);
+        if ($mfaRequired) mfaKey();
+        $key = insert('INSERT INTO users(company_id,email,password_hash,role,mfa_required) VALUES(?,?,?,?,?)',[company(),$email,password_hash($password,PASSWORD_DEFAULT),$role,$mfaRequired]);
         q('INSERT INTO user_sites(user_id,site_id) VALUES(?,?)',[$key,site()]);
     }
     if (in_array($action,['create_role','delete_role'],true)) {
@@ -222,7 +224,7 @@ function administration(array $d): array
         audit('admin.'.$action,$code);
         return ['code'=>$code];
     }
-    if (in_array($action,['assign','unassign','user_status','reset','user_edit','revoke_sessions','reset_mfa','site_role'],true)) {
+    if (in_array($action,['assign','unassign','user_status','reset','user_edit','revoke_sessions','reset_mfa','mfa_policy','site_role'],true)) {
         $key = id($d,'user_id');
         one("SELECT id FROM users WHERE id=? AND company_id=? AND role<>'admin' FOR UPDATE",[$key,company()]);
         if ($action === 'site_role') {
@@ -231,6 +233,13 @@ function administration(array $d): array
             $siteRole = $siteRole === '' ? null : companyRole($siteRole);
             q('UPDATE user_sites SET role=? WHERE user_id=? AND site_id=?',[$siteRole,$key,site()]);
             audit('admin.site_role',(string)$key,['role'=>$siteRole]);
+            return ['id'=>$key];
+        }
+        if ($action === 'mfa_policy') {
+            $required = (int)choice($d,'required',['0','1']);
+            if ($required) mfaKey(); // Refuse d'exiger ce que le serveur ne peut pas activer.
+            q('UPDATE users SET mfa_required=? WHERE id=?',[$required,$key]);
+            audit('admin.mfa_policy',(string)$key,['required'=>$required]);
             return ['id'=>$key];
         }
         if ($action === 'assign') q('INSERT IGNORE INTO user_sites(user_id,site_id) VALUES(?,?)',[$key,site()]);

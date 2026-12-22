@@ -48,6 +48,46 @@ export function Card({title,children,wide=false,action,id}) {
 
 export const Panel=Card
 
+/** Ouvert ou plié, mémorisé sur cet appareil. */
+function useFold(storageKey,defaultOpen) {
+  const key='resbev.fold.'+storageKey
+  const [open,setOpen]=useState(()=>{
+    try {const saved=localStorage.getItem(key);return saved===null?defaultOpen:saved==='1'}
+    catch {return defaultOpen}
+  })
+  const toggle=()=>setOpen(value=>{
+    try {localStorage.setItem(key,value?'0':'1')} catch {}
+    return !value
+  })
+  return [open,toggle]
+}
+
+function FoldButton({title,open,toggle,controls}) {
+  return <button type="button" className="rb-fold-toggle" aria-expanded={open} aria-controls={controls} onClick={toggle}>
+    <i className="fa-solid fa-chevron-down" aria-hidden="true"/><span>{title}</span>
+  </button>
+}
+
+/** Panneau pliable : le contenu reste monté, une saisie en cours n'est pas perdue. */
+export function FoldPanel({title,storageKey,children,wide=false,action,defaultOpen=true}) {
+  const id=useId()
+  const [open,toggle]=useFold(storageKey,defaultOpen)
+  return <section className={'rb-fold panel'+(wide?' wide':'')} data-open={open}>
+    <header className="panel-head"><h2><FoldButton {...{title,open,toggle}} controls={id}/></h2>{action}</header>
+    <div id={id} hidden={!open}>{children}</div>
+  </section>
+}
+
+/** Sous-section pliable d'un panneau. */
+export function FoldSection({title,storageKey,children,defaultOpen=false}) {
+  const id=useId()
+  const [open,toggle]=useFold(storageKey,defaultOpen)
+  return <section className="rb-fold rb-fold-section" data-open={open}>
+    <h3><FoldButton {...{title,open,toggle}} controls={id}/></h3>
+    <div id={id} hidden={!open}>{children}</div>
+  </section>
+}
+
 export function useSectionAnchor(route) {
   useEffect(()=>{
     const section=new URLSearchParams(route?.split('?')[1]).get('section')

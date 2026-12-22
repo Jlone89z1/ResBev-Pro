@@ -175,7 +175,7 @@ function screen(string $route): array
             'shifts'=>rows('SELECT s.*,e.name FROM shifts s JOIN employees e ON e.id=s.employee_id WHERE e.site_id=? ORDER BY s.starts_at DESC LIMIT 200',$site),
             'operations'=>rows('SELECT * FROM operations WHERE site_id=? ORDER BY id DESC LIMIT 300',$site)],
         'admin' => ['roleDirectory'=>rows('SELECT code,label,builtin FROM role_directory WHERE company_id=? ORDER BY label',[company()]),
-            'directory'=>rows("SELECT id,email,display_name,role,active,totp_secret IS NOT NULL AS mfa,pin_hash IS NOT NULL AS pin FROM users WHERE role<>'admin' AND company_id=? ORDER BY email",[company()]),'users'=>rows('SELECT u.id,u.email,u.role,s.role AS site_role,u.active FROM users u JOIN user_sites s ON s.user_id=u.id WHERE s.site_id=? AND u.company_id=? ORDER BY u.email',[site(),company()]),
+            'directory'=>rows("SELECT id,email,display_name,role,active,totp_secret IS NOT NULL AS mfa,mfa_required,pin_hash IS NOT NULL AS pin FROM users WHERE role<>'admin' AND company_id=? ORDER BY email",[company()]),'users'=>rows('SELECT u.id,u.email,u.role,s.role AS site_role,u.active FROM users u JOIN user_sites s ON s.user_id=u.id WHERE s.site_id=? AND u.company_id=? ORDER BY u.email',[site(),company()]),
             'audit'=>rows('SELECT a.*,u.email FROM audit_logs a JOIN users u ON u.id=a.user_id WHERE a.site_id=? ORDER BY a.id DESC LIMIT 250',$site),
             'roles'=>rows('SELECT role,permission FROM role_permissions WHERE company_id=? ORDER BY role,permission',[company()]),
             'site'=>scopedSite()],

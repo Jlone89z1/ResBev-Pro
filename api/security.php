@@ -90,7 +90,8 @@ function securitySettings(string $method, array $data, array $profile): array
 {
     $uid = (int)$profile['id'];
     if ($method === 'GET') {
-        $account = one('SELECT display_name,totp_secret IS NOT NULL AS mfa,pin_hash IS NOT NULL AS pin FROM users WHERE id=?',[$uid]);
+        $account = one('SELECT u.display_name,u.totp_secret IS NOT NULL AS mfa,(u.mfa_required OR (u.role=\'admin\' AND c.mfa_required_admin)) AS mfa_required,u.pin_hash IS NOT NULL AS pin
+            FROM users u JOIN companies c ON c.id=u.company_id WHERE u.id=?',[$uid]);
         $sessions = rows('SELECT id,created_at,last_seen,ip FROM auth_sessions WHERE user_id=? AND revoked_at IS NULL AND created_at>NOW()-INTERVAL 12 HOUR ORDER BY last_seen DESC LIMIT 50',[$uid]);
         return $account + ['sessions'=>$sessions,'current'=>sessionDigest()];
     }
@@ -152,6 +153,7 @@ function securitySettings(string $method, array $data, array $profile): array
             if ($action === 'clear_pin') q('UPDATE users SET pin_hash=NULL,pin_failures=0 WHERE id=?',[$uid]);
             if ($action === 'disable') {
                 if ($account['role'] === 'admin' && companyRequiresMfa((int)$account['company_id'])) fail('La double authentification est obligatoire pour les administrateurs de cette entreprise.',409);
+                if ($account['mfa_required']) fail('Votre administrateur exige la double authentification sur ce compte.',409);
                 if (!$account['totp_secret'] || otpStep(decodeMfa($account['totp_secret']),field($data,'otp',6),(int)$account['totp_step']) === null) fail('Code invalide.',403);
                 q('UPDATE users SET totp_secret=NULL,totp_step=-1 WHERE id=?',[$uid]);
                 q('DELETE FROM auth_recovery_codes WHERE user_id=?',[$uid]);

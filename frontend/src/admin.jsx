@@ -2,9 +2,12 @@ import {requestConfirmation} from './lib/notify'
 import React,{useEffect,useMemo,useState} from 'react'
 import {EmptyState,ErrorState,Skeleton} from './design/components'
 import QRCode from 'qrcode'
-import {Button,DataTable,Form,Grid,Panel,date,options,select,text,downloadCsv} from './ui'
+import {Button,DataTable,FoldPanel,FoldSection,Form,Grid,Panel,date,options,select,text,downloadCsv} from './ui'
 
 const yesNo=[['0','Non'],['1','Oui']]
+
+/** Double authentification d'un compte : active, exigée mais pas encore activée, ou absente. */
+const mfaState=user=>Number(user.mfa)?(Number(user.mfa_required)?'Active (exigée)':'Active'):Number(user.mfa_required)?'Exigée, à activer':'Non'
 
 const auditColumns=['created_at','email','action','entity','payload','ip']
 
@@ -79,39 +82,58 @@ export function Admin({data,mutate,site,page,request}) {
   const team=options(data.directory,'email')
   const roles=options(data.roleDirectory,'label','code')
   const [editing,setEditing]=useState(null)
+  async function setMfaPolicy(user) {
+    const required=!Number(user.mfa_required)
+    const question=required
+      ?'Exiger la double authentification pour '+user.email+' ? '+(Number(user.mfa)?'Ce compte l’a déjà activée et ne pourra plus la désactiver.':'À sa prochaine connexion, ce compte devra l’activer avant d’accéder aux autres pages.')
+      :'Ne plus exiger la double authentification pour '+user.email+' ? '+(Number(user.mfa)?'Elle reste active tant que l’utilisateur ne la désactive pas.':'')
+    if(await requestConfirmation(question.trim()))await mutate('admin',{action:'mfa_policy',user_id:user.id,required:required?'1':'0'}).catch(()=>{})
+  }
   return <Grid>
     {page==='admin'&&<Panel title="Établissements">
       <Form fields={[text('name','Nom du nouvel établissement')]} submit={d=>mutate('admin',{...d,action:'site'})}/>
       <p><a href="#settings">Paramètres de cet établissement</a></p>
       {Number(data.site.public_menu)===1&&<><p><a href={publicMenu.href} target="_blank" rel="noreferrer">Ouvrir le menu digital du site</a></p>{qr&&<p><img width="144" height="144" alt="QR code du menu digital" src={qr}/><br/><a download="menu-resbev.png" href={qr}>Télécharger le QR du menu</a></p>}</>}
     </Panel>}
-    {(page==='admin'||page==='users')&&<Panel title="Équipe et accès" wide>
-      <Form fields={[text('email','Adresse e-mail',{type:'email'}),text('password','Mot de passe (12 caractères minimum)',{type:'password'}),select('role','Rôle',roles)]}
-        submit={d=>mutate('admin',{...d,action:'user'})}/>
-      <DataTable data={(data.directory||[]).map(u=>({...u,mfa:Number(u.mfa)?'Oui':'Non',pin:Number(u.pin)?'Oui':'Non'}))} columns={['email','display_name','role','active','mfa','pin']} actions={r=><Button onClick={()=>setEditing(r)}>Modifier</Button>}/>
-      {editing&&<Form key={editing.id} initial={editing} fields={[text('email','E-mail',{type:'email'}),text('display_name','Nom affiché',{optional:true}),select('role','Rôle',roles)]}
-        button="Enregistrer le compte" submit={async d=>{await mutate('admin',{...d,user_id:editing.id,action:'user_edit'});setEditing(null)}}>
-        <Button type="button" className="secondary" onClick={()=>setEditing(null)}>Annuler</Button>
-      </Form>}
-      <Form fields={[select('user_id','Compte à affecter au site',team)]} button="Affecter" submit={d=>mutate('admin',{...d,action:'assign'})}/>
-      <Form fields={[select('user_id','Compte rattaché',options(data.users,'email'))]} button="Retirer du site" submit={d=>mutate('admin',{...d,action:'unassign'})}/>
-      <h3 className="h6 mt-3">Rôle sur cet établissement</h3>
-      <p>Un compte peut avoir un rôle différent selon l’établissement, par exemple caissier ici et gérant ailleurs.</p>
-      <Form fields={[select('user_id','Compte rattaché',options(data.users,'email')),select('role','Rôle sur ce site',roles,true)]} button="Appliquer le rôle du site"
-        submit={d=>mutate('admin',{...d,action:'site_role'})}/>
-      <DataTable data={(data.users||[]).map(u=>({...u,site_role:u.site_role||'Rôle principal'}))} columns={['email','role','site_role','active']}/>
-      <Form fields={[select('user_id','Compte',team),select('action','Action de sécurité',[['revoke_sessions','Révoquer toutes les sessions'],['reset_mfa','Réinitialiser la double authentification']])]}
-        button="Appliquer" submit={async d=>{if(await requestConfirmation('Appliquer cette action au compte sélectionné ?'))return mutate('admin',d);return false}}/>
-      <Form fields={[select('user_id','Compte',team),select('active','Actif',yesNo)]} button="Changer le statut" submit={d=>mutate('admin',{...d,action:'user_status'})}/>
-      <Form fields={[select('user_id','Compte',team),text('password','Nouveau mot de passe',{type:'password'})]} button="Réinitialiser" submit={d=>mutate('admin',{...d,action:'reset'})}/>
-    </Panel>}
-    {(page==='admin'||page==='roles')&&<Panel title="Permissions par rôle" wide>
+    {(page==='admin'||page==='users')&&<FoldPanel title="Équipe et accès" storageKey="access" wide action={<span className="rb-badge" data-tone="neutral">{(data.directory||[]).length} compte{(data.directory||[]).length>1?'s':''}</span>}>
+      <FoldSection title="Comptes" storageKey="access.accounts" defaultOpen>
+        <DataTable data={(data.directory||[]).map(u=>({...u,mfa:mfaState(u),pin:Number(u.pin)?'Oui':'Non'}))} columns={['email','display_name','role','active','mfa','pin']} actions={r=><>
+          <Button onClick={()=>setEditing(r)}>Modifier</Button>
+          <Button onClick={()=>setMfaPolicy(r)}>{Number(r.mfa_required)?'Ne plus exiger la 2FA':'Exiger la 2FA'}</Button>
+        </>}/>
+        {editing&&<Form key={editing.id} initial={editing} fields={[text('email','E-mail',{type:'email'}),text('display_name','Nom affiché',{optional:true}),select('role','Rôle',roles)]}
+          button="Enregistrer le compte" submit={async d=>{await mutate('admin',{...d,user_id:editing.id,action:'user_edit'});setEditing(null)}}>
+          <Button type="button" className="secondary" onClick={()=>setEditing(null)}>Annuler</Button>
+        </Form>}
+      </FoldSection>
+      <FoldSection title="Créer un compte" storageKey="access.create" defaultOpen>
+        <Form initial={{mfa_required:'0'}} fields={[text('email','Adresse e-mail',{type:'email'}),text('password','Mot de passe (12 caractères minimum)',{type:'password'}),select('role','Rôle',roles),select('mfa_required','Exiger la double authentification',yesNo)]}
+          submit={d=>mutate('admin',{...d,action:'user'})}/>
+      </FoldSection>
+      <FoldSection title="Affectation à cet établissement" storageKey="access.site">
+        <Form fields={[select('user_id','Compte à affecter au site',team)]} button="Affecter" submit={d=>mutate('admin',{...d,action:'assign'})}/>
+        <Form fields={[select('user_id','Compte rattaché',options(data.users,'email'))]} button="Retirer du site" submit={d=>mutate('admin',{...d,action:'unassign'})}/>
+      </FoldSection>
+      <FoldSection title="Rôle sur cet établissement" storageKey="access.site-role">
+        <p>Un compte peut avoir un rôle différent selon l’établissement, par exemple caissier ici et gérant ailleurs.</p>
+        <Form fields={[select('user_id','Compte rattaché',options(data.users,'email')),select('role','Rôle sur ce site',roles,true)]} button="Appliquer le rôle du site"
+          submit={d=>mutate('admin',{...d,action:'site_role'})}/>
+        <DataTable data={(data.users||[]).map(u=>({...u,site_role:u.site_role||'Rôle principal'}))} columns={['email','role','site_role','active']}/>
+      </FoldSection>
+      <FoldSection title="Sécurité et statut des comptes" storageKey="access.security">
+        <Form fields={[select('user_id','Compte',team),select('action','Action de sécurité',[['revoke_sessions','Révoquer toutes les sessions'],['reset_mfa','Réinitialiser la double authentification']])]}
+          button="Appliquer" submit={async d=>{if(await requestConfirmation('Appliquer cette action au compte sélectionné ?'))return mutate('admin',d);return false}}/>
+        <Form fields={[select('user_id','Compte',team),select('active','Actif',yesNo)]} button="Changer le statut" submit={d=>mutate('admin',{...d,action:'user_status'})}/>
+        <Form fields={[select('user_id','Compte',team),text('password','Nouveau mot de passe',{type:'password'})]} button="Réinitialiser" submit={d=>mutate('admin',{...d,action:'reset'})}/>
+      </FoldSection>
+    </FoldPanel>}
+    {(page==='admin'||page==='roles')&&<FoldPanel title="Permissions par rôle" storageKey="permissions" wide>
       <Form fields={[select('role','Rôle',roles),select('permission','Permission',['catalog','stock','stock.validate','purchase','pos','cancel','kitchen','bar','cash','reports','master','accounting','settings','waitstaff'].map(v=>[v,v])),
         select('enabled','Activer',yesNo)]} submit={d=>mutate('admin',{...d,action:'role'})}/>
       <Form fields={[text('code','Code du nouveau rôle'),text('label','Libellé')]} button="Créer le rôle" submit={d=>mutate('admin',{...d,action:'create_role'})}/>
       <DataTable data={data.roleDirectory} columns={['code','label']} actions={r=>!Number(r.builtin)&&<Button onClick={async()=>{if(await requestConfirmation('Supprimer ce rôle personnalisé ?'))mutate('admin',{action:'delete_role',code:r.code})}}>Supprimer</Button>}/>
       <DataTable data={data.roles} columns={['role','permission']}/>
-    </Panel>}
+    </FoldPanel>}
     {(page==='admin'||page==='audit')&&request&&<AuditPanel initial={page==='audit'?data:null} request={request}/>}
   </Grid>
 }
